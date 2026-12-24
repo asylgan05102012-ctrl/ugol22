@@ -4,11 +4,11 @@ function admin_schema($t) {
     $x = [
         'products' => ['title' => 'Уголь', 'one' => 'товар', 'url' => '/ugol/', 'fields' => array_merge([
             ['name', 'Название', 'text', '', 1], ['slug', 'Адрес страницы', 'slug', 'Латиница, цифры и дефис. Пусто — сделаем из названия.'],
-            ['price', 'Цена, ₽', 'num', 'Пусто — на сайте будет «Цена по телефону».'], ['unit', 'Цена за', ['т', 'мешок']],
+            ['price', 'Цена, ₽', 'num', 'Пусто — на сайте будет «Цену на сегодня назовём по телефону».'], ['unit', 'Цена за', ['т', 'мешок', 'биг-бэг']],
             ['stock', 'Наличие', ['', 'в наличии', 'под заказ']], ['pack', 'Как отпускаем', ['россыпь', 'мешок']],
             ['grade', 'Марка', 'text'], ['origin', 'Откуда', 'text'], ['fraction_from', 'Кусок от, мм', 'num'], ['fraction_to', 'Кусок до, мм', 'num'],
-            ['kcal', 'Теплота, ккал/кг', 'num'], ['ash', 'Зольность, %', 'num'], ['moisture', 'Влажность, %', 'num'], ['sort', 'Порядок', 'num', 'Меньше — выше в списке.'],
-            ['photo', 'Фото', 'photo'], ['short', 'Коротко', 'area', 'Одно-два предложения для каталога.'], ['body', 'Описание', 'md'], ['published', 'Показывать на сайте', 'bool']], $seo)],
+            ['kcal', 'Теплота, ккал/кг', 'str', 'Можно диапазон: 5600–5850'], ['ash', 'Зольность, %', 'str', 'Например: 15, 7–9 или до 6'], ['caking', 'Спекание', ['', 'спекается', 'не спекается']], ['moisture', 'Влажность, %', 'num'], ['sort', 'Порядок', 'num', 'Меньше — выше в списке.'],
+            ['photo', 'Фото', 'photo'], ['short', 'Коротко', 'area', 'Одно-два предложения для каталога.'], ['body', 'Описание', 'md'], ['auto', 'Подходит для автоматических котлов', 'bool'], ['published', 'Показывать на сайте', 'bool']], $seo)],
         'pages' => ['title' => 'Страницы', 'one' => 'страницу', 'url' => '/', 'fields' => array_merge([
             ['title', 'Название в меню', 'text', '', 1], ['slug', 'Адрес страницы', 'slug', 'Например: akcii'], ['h1', 'Заголовок на странице', 'text', '', 1], ['lead', 'Вводный текст', 'area'], ['body', 'Текст', 'md'], ['published', 'Показывать на сайте', 'bool']], $seo)],
         'articles' => ['title' => 'Статьи', 'one' => 'статью', 'url' => '/stati/', 'fields' => array_merge([
@@ -85,7 +85,7 @@ function admin_page($title, $html, $menu = true) {
     $new = $menu ? count(array_filter(load('leads'), function ($l) { return $l['status'] === 'new'; })) : 0;
     $cur = $_SERVER['REQUEST_URI'] ?? '';
     header('Content-Type: text/html; charset=utf-8');
-    echo '<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>' . e($title) . ' | Админка</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="' . asset('css/admin.css') . '"></head><body class="' . ($menu ? '' : 'solo') . '">';
+    echo '<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>' . e($title) . ' | Админка</title><link rel="icon" href="/assets/img/icon-48.png"><link rel="stylesheet" href="' . asset('css/admin.css') . '"></head><body class="' . ($menu ? '' : 'solo') . '">';
     if ($menu) {
         echo '<aside><a class="site" href="/" target="_blank">' . e(s('name')) . '<small>Открыть сайт</small></a><nav>';
         foreach (['/admin/' => 'Обзор', '/admin/leads/' => 'Заявки', '/admin/products/' => 'Уголь', '/admin/media/' => 'Фото и видео', '/admin/pages/' => 'Страницы', '/admin/articles/' => 'Статьи', '/admin/faq/' => 'Вопросы', '/admin/settings/' => 'Настройки'] as $u => $t)
@@ -96,8 +96,7 @@ function admin_page($title, $html, $menu = true) {
 }
 function admin_home() {
     $ps = published('products'); $todo = [];
-    $np = count(array_filter($ps, function ($p) { return !(float)$p['price']; })); $nf = count(array_filter($ps, function ($p) { return !product_pic($p); }));
-    if ($np) $todo[] = ["Укажите цены: без цены товаров — $np. С ценой страница получит разметку товара для поиска.", '/admin/products/'];
+    $nf = count(array_filter($ps, function ($p) { return !product_pic($p); }));
     if ($nf) $todo[] = ["Добавьте фото угля: без фото товаров — $nf.", '/admin/products/'];
     if (!hero_media()) $todo[] = ['Загрузите фото и видео и выберите кадр для главного экрана.', '/admin/media/'];
     if (!s('legal_name')) $todo[] = ['Заполните юридическое название и ИНН. Они нужны в политике обработки данных.', '/admin/settings/'];
@@ -141,7 +140,7 @@ function admin_list($t, $sc) {
     $h = '<p><a class="b" href="/admin/' . $t . '/new/">Добавить ' . $sc['one'] . '</a></p><div class="scroll"><table>';
     foreach ($rows as $r) {
         $name = $r['name'] ?? $r['title'] ?? $r['q'];
-        $h .= '<tr><td><a href="/admin/' . $t . '/' . e($r['id']) . '/">' . e($name) . '</a></td><td>' . ($t === 'products' ? ((float)$r['price'] ? num($r['price']) . ' ₽ за ' . e($r['unit']) : '<i>цена не указана</i>') : ($sc['url'] !== null ? e(rtrim($sc['url'], '/') . '/' . $r['slug']) : '')) . '</td><td>' . (!empty($r['published']) ? 'На сайте' : '<i>Скрыто</i>') . '</td></tr>';
+        $h .= '<tr><td><a href="/admin/' . $t . '/' . e($r['id']) . '/">' . e($name) . '</a></td><td>' . ($t === 'products' ? ((float)$r['price'] ? num($r['price']) . ' ₽ за ' . e($r['unit']) : '<i>по телефону</i>') : ($sc['url'] !== null ? e(rtrim($sc['url'], '/') . '/' . $r['slug']) : '')) . '</td><td>' . (!empty($r['published']) ? 'На сайте' : '<i>Скрыто</i>') . '</td></tr>';
     }
     admin_page($sc['title'], $h . '</table></div>');
 }
@@ -173,7 +172,7 @@ function admin_edit($t, $sc, $id, $post) {
         elseif (!$sys && $r['slug'] === '') $r['slug'] = translit($r['name'] ?? $r['title']);
         if (!$sys && $r['slug'] === '') $err = $err ?: 'Укажите адрес страницы латиницей.';
         foreach (load($t) as $x) if ($x['slug'] === $r['slug'] && $x['id'] !== $r['id']) $err = 'Такой адрес страницы уже занят, выберите другой.';
-        if ($t === 'products' && in_array($r['slug'], ['rossypyu', 'v-meshkah'], true)) $err = 'Этот адрес занят разделом каталога.';
+        if ($t === 'products' && in_array($r['slug'], ['rossypyu', 'v-meshkah', 'dlya-avtomaticheskih-kotlov'], true)) $err = 'Этот адрес занят разделом каталога.';
         if ($t === 'pages' && !$sys && preg_match('~^(admin|stati|zayavka|spasibo|assets|uploads)(/|$)~', $r['slug'])) $err = 'Этот адрес занят сайтом, выберите другой.';
         if ($t === 'products' && $r['fraction_to'] !== '' && (float)$r['fraction_from'] > (float)$r['fraction_to']) $err = 'Кусок «от» больше, чем «до».';
         if (!$err && !empty($_FILES['photo']['name'])) { $e2 = ''; $n = save_photo($_FILES['photo'], $e2); if ($n) $r['photo'] = $n; else $err = $e2; }
@@ -213,12 +212,13 @@ function save_photo($f, &$err) {
     $o = imagecreatetruecolor($W, $H); imagefill($o, 0, 0, imagecolorallocate($o, 255, 255, 255)); imagecopyresampled($o, $im, 0, 0, 0, 0, $W, $H, $w, $h);
     $n = bin2hex(random_bytes(8)) . '.jpg';
     if (!@imagejpeg($o, PUB . "/uploads/$n", 84)) { $err = 'Нет прав на запись в папку uploads.'; return null; }
+    if ($W > 640) { $th = imagescale($o, 640); if ($th) imagejpeg($th, PUB . '/uploads/' . str_replace('.jpg', '_640.jpg', $n), 80); }
     return $n;
 }
 /** Добавляет запись о файле в uploads; фото приводит к общему размеру */
 function media_add($tmp, $origName, $size, $moved, &$err) {
     $mime = function_exists('finfo_open') ? finfo_file(finfo_open(FILEINFO_MIME_TYPE), $tmp) : mime_content_type($tmp);
-    $m = ['id' => bin2hex(random_bytes(5)), 'caption' => '', 'product' => '', 'hero' => 0, 'published' => 1, 'sort' => 100, 'w' => 0, 'h' => 0];
+    $m = ['id' => bin2hex(random_bytes(5)), 'caption' => '', 'product' => '', 'hero' => 0, 'published' => 1, 'sort' => 5, 'w' => 0, 'h' => 0, 'poster' => '', 'date' => date('Y-m-d')];
     $m['slug'] = $m['id'];
     $ext = ['video/mp4' => 'mp4', 'video/x-m4v' => 'mp4', 'video/webm' => 'webm', 'video/quicktime' => 'mov'][$mime] ?? null;
     if ($ext) {
@@ -233,10 +233,10 @@ function media_add($tmp, $origName, $size, $moved, &$err) {
 }
 /** Файлы, которые положили в uploads через файловый менеджер */
 function media_loose() {
-    $used = []; foreach (load('media') as $m) $used[$m['file']] = 1; foreach (['products', 'articles'] as $t) foreach (load($t) as $x) if (!empty($x['photo'])) $used[$x['photo']] = 1;
+    $used = []; foreach (load('media') as $m) { $used[$m['file']] = 1; if (!empty($m['poster'])) $used[$m['poster']] = 1; } foreach (['products', 'articles'] as $t) foreach (load($t) as $x) if (!empty($x['photo'])) $used[$x['photo']] = 1;
     $r = []; if (!is_dir(PUB . '/uploads')) return $r;
     $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PUB . '/uploads', FilesystemIterator::SKIP_DOTS));
-    foreach ($it as $f) if (!$f->isLink() && $f->isFile() && preg_match('/\\.(jpe?g|png|webp|mp4|m4v|webm|mov)$/i', $f->getFilename()) && !isset($used[$f->getFilename()])) $r[] = $f->getPathname();
+    foreach ($it as $f) if (!$f->isLink() && $f->isFile() && preg_match('/\\.(jpe?g|png|webp|mp4|m4v|webm|mov)$/i', $f->getFilename()) && !preg_match('/_640\.(webp|jpg)$/', $f->getFilename()) && !isset($used[ltrim(str_replace('\\', '/', substr($f->getPathname(), strlen(PUB . '/uploads'))), '/')])) $r[] = $f->getPathname();
     sort($r); return $r;
 }
 function admin_media($post, $id) {
@@ -264,7 +264,7 @@ function admin_media($post, $id) {
             }
             return array_values($d);
         });
-        if ($file) @unlink(PUB . '/uploads/' . basename($file));
+        if ($file && strpos($file, '..') === false) foreach (array_unique([$file, thumb($file)]) as $x) @unlink(PUB . '/uploads/' . $x);
         go('/admin/media/', $del ? 'Файл удалён.' : 'Сохранено.');
     }
     $loose = count(media_loose());
@@ -275,7 +275,7 @@ function admin_media($post, $id) {
     foreach ($rows as $m) {
         $o = '<option value="">Общая галерея</option>'; foreach (load('products') as $p) $o .= '<option value="' . e($p['id']) . '"' . ($p['id'] === $m['product'] ? ' selected' : '') . '>' . e($p['name']) . '</option>';
         $u = '/uploads/' . e($m['file']);
-        $h .= '<form method="post" action="/admin/media/' . e($m['id']) . '/">' . csrf_field() . ($m['type'] === 'video' ? "<video controls preload=\"metadata\" src=\"$u#t=0.1\"></video>" : "<img src=\"$u\" alt=\"\" loading=\"lazy\">") . '<label>Подпись<input name="caption" value="' . e($m['caption']) . '"></label><label>К какому углю<select name="product">' . $o . '</select></label><label>Порядок<input name="sort" inputmode="numeric" value="' . (int)$m['sort'] . '"></label><label class="chk"><input type="checkbox" name="hero" value="1"' . ($m['hero'] ? ' checked' : '') . '> На главный экран</label><label class="chk"><input type="checkbox" name="published" value="1"' . ($m['published'] ? ' checked' : '') . '> Показывать на сайте</label><div><button class="b line">Сохранить</button> <button class="del" name="delete" value="1" data-confirm>Удалить</button></div></form>';
+        $h .= '<form method="post" action="/admin/media/' . e($m['id']) . '/">' . csrf_field() . ($m['type'] === 'video' ? '<video controls preload="none"' . (!empty($m['poster']) ? ' poster="/uploads/' . e($m['poster']) . '"' : '') . " src=\"$u\"></video>" : "<img src=\"/uploads/" . e(thumb($m['file'])) . "\" alt=\"\" loading=\"lazy\">") . '<label>Подпись<input name="caption" value="' . e($m['caption']) . '"></label><label>К какому углю<select name="product">' . $o . '</select></label><label>Порядок<input name="sort" inputmode="numeric" value="' . (int)$m['sort'] . '"></label><label class="chk"><input type="checkbox" name="hero" value="1"' . ($m['hero'] ? ' checked' : '') . '> На главный экран</label><label class="chk"><input type="checkbox" name="published" value="1"' . ($m['published'] ? ' checked' : '') . '> Показывать на сайте</label><div><button class="b line">Сохранить</button> <button class="del" name="delete" value="1" data-confirm>Удалить</button></div></form>';
     }
     admin_page('Фото и видео', $h . '</div>');
 }

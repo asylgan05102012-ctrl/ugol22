@@ -5,7 +5,7 @@ function site_run($path) {
     if ($path === '/sitemap.xml') return sitemap();
     if ($path === '/site.webmanifest') {
         header('Content-Type: application/manifest+json');
-        echo json_encode(['name' => s('name'), 'short_name' => s('name'), 'start_url' => '/', 'display' => 'browser', 'lang' => 'ru', 'background_color' => '#eef3f6', 'theme_color' => '#1b2127',
+        echo json_encode(['name' => s('name'), 'short_name' => s('name'), 'start_url' => '/', 'display' => 'browser', 'lang' => 'ru', 'background_color' => '#eef3f6', 'theme_color' => '#17191b',
             'icons' => [['src' => '/assets/img/icon-192.png', 'sizes' => '192x192', 'type' => 'image/png'], ['src' => '/assets/img/icon-512.png', 'sizes' => '512x512', 'type' => 'image/png']]], JSON_UNESCAPED_UNICODE);
         return;
     }
@@ -20,7 +20,7 @@ function site_run($path) {
     $p = find_slug('pages', $slug);
     if (!$p && preg_match('~^ugol/([a-z0-9-]+)$~', $slug, $x) && ($g = find_slug('products', $x[1]))) return page_product($g);
     if (!$p) return page_404();
-    $map = ['home' => 'page_home', 'catalog' => 'page_catalog', 'bulk' => 'page_catalog', 'bags' => 'page_catalog', 'calc' => 'page_calc', 'faq' => 'page_faq', 'articles' => 'page_articles', 'contacts' => 'page_contacts', 'media' => 'page_media'];
+    $map = ['home' => 'page_home', 'catalog' => 'page_catalog', 'bulk' => 'page_catalog', 'bags' => 'page_catalog', 'auto' => 'page_catalog', 'calc' => 'page_calc', 'faq' => 'page_faq', 'articles' => 'page_articles', 'contacts' => 'page_contacts', 'media' => 'page_media'];
     $fn = $map[$p['id']] ?? 'page_text';
     $fn($p);
 }
@@ -120,12 +120,12 @@ function layout($o, $html) {
 <?php if (s('yandex_verification')): ?><meta name="yandex-verification" content="<?= e(s('yandex_verification')) ?>">
 <?php endif; if (s('google_verification')): ?><meta name="google-site-verification" content="<?= e(s('google_verification')) ?>">
 <?php endif; ?>
-<meta name="theme-color" content="#1b2127">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#17191b">
+<link rel="icon" href="/assets/img/icon-48.png" sizes="48x48">
 <link rel="icon" href="/assets/img/icon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="/assets/img/icon-192.png">
 <link rel="manifest" href="/site.webmanifest">
-<link rel="preload" href="/assets/fonts/bitter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/montserrat.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/fira-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="<?= asset('css/site.css') ?>">
 <?php if ($ld) echo ld(['@context' => 'https://schema.org', '@graph' => $ld]); ?>
@@ -133,7 +133,7 @@ function layout($o, $html) {
 <body>
 <a class="skip" href="#main">К содержанию</a>
 <header class="top"><div class="wrap top-in">
-  <a class="logo" href="/" aria-label="<?= e(s('name')) ?>, на главную"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 5 20 2l9 9-2 14-12 5L3 21z"/><path class="f1" d="m7 5 13-3-4 12z"/><path class="f2" d="m20 2 9 9-13 3z"/></svg><span><?= e(s('name')) ?></span></a>
+  <a class="logo" href="/" aria-label="<?= e(s('name')) ?>, на главную"><img src="<?= asset('img/logo-znak.webp') ?>" width="230" height="197" alt=""><img class="word" src="<?= asset('img/logo-slovo.webp') ?>" width="520" height="51" alt="<?= e(s('name')) ?>"></a>
   <button class="burger" aria-expanded="false" aria-controls="nav">Меню</button>
   <nav id="nav" class="nav" aria-label="Разделы"><?php foreach (nav() as $u => $t) if ($u !== '/foto-i-video/' || media()) echo '<a href="' . $u . '"' . (strpos($cur, $u) === 0 ? ' aria-current="' . ($cur === $u ? 'page' : 'true') . '"' : '') . '>' . $t . '</a>'; ?></nav>
   <a class="top-tel" href="tel:<?= tel($ph) ?>"><b><?= e($ph) ?></b><small><?= e(s('hours')) ?></small></a>
@@ -141,10 +141,10 @@ function layout($o, $html) {
 <?= $crumbHtml ?>
 <main id="main"><?= $html ?></main>
 <footer class="foot"><div class="wrap foot-in">
-  <div><p class="foot-name"><?= e(s('name')) ?></p><p>Угольное направление компании <a href="<?= e(s('parent_url')) ?>" target="_blank" rel="noopener"><?= e(s('parent_name')) ?></a></p>
+  <div><img class="foot-logo" src="<?= asset('img/logo-svetlyj.webp') ?>" width="420" height="418" alt="<?= e(s('name')) ?>, угольная компания" loading="lazy"><p>Угольное направление компании <a href="<?= e(s('parent_url')) ?>" target="_blank" rel="noopener"><?= e(s('parent_name')) ?></a></p>
   <?php if (s('legal_name')): ?><p class="legal"><?= e(s('legal_name')) ?><?= s('inn') ? '<br>ИНН ' . e(s('inn')) : '' ?><?= s('ogrn') ? '<br>ОГРН ' . e(s('ogrn')) : '' ?></p><?php endif; ?></div>
-  <nav aria-label="Уголь"><a href="/ugol/">Весь уголь</a><a href="/ugol/rossypyu/">Уголь россыпью</a><a href="/ugol/v-meshkah/">Уголь в мешках</a><a href="/kalkulyator/">Расход на зиму</a></nav>
-  <nav aria-label="О компании"><a href="/dostavka/">Доставка и оплата</a><a href="/o-kompanii/">О компании</a><a href="/voprosy/">Вопросы и ответы</a><a href="/stati/">Статьи</a></nav>
+  <nav aria-label="Уголь"><a href="/ugol/">Весь уголь</a><a href="/ugol/rossypyu/">Уголь россыпью</a><a href="/ugol/v-meshkah/">Мешки и биг-бэги</a><a href="/ugol/dlya-avtomaticheskih-kotlov/">Для автоматических котлов</a><a href="/kalkulyator/">Расход на зиму</a></nav>
+  <nav aria-label="О компании"><a href="/dostavka/">Доставка и оплата</a><a href="/o-kompanii/">О компании</a><a href="/voprosy/">Вопросы и ответы</a><a href="/foto-i-video/">Фото и видео</a><a href="/stati/">Статьи</a></nav>
   <address><a class="foot-tel" href="tel:<?= tel($ph) ?>"><?= e($ph) ?></a><a href="mailto:<?= e(s('email')) ?>"><?= e(s('email')) ?></a><?php foreach (s('addresses') as $a) echo '<span>' . e($a['label'] . ': Рубцовск, ' . $a['street']) . '</span>'; ?><span><?= e(s('hours')) ?></span></address>
   <p class="foot-end">© <?= date('Y') ?> <?= e(s('name')) ?>. Цены на сайте не являются публичной офертой. <a href="/politika/">Политика обработки персональных данных</a></p>
 </div></footer>
@@ -181,7 +181,7 @@ function rows_html($items, $h = 'h3') {
     ob_start(); echo '<div class="rows' . ($any ? '' : ' rows-text') . '">';
     foreach ($items as $p) { $u = '/ugol/' . $p['slug'] . '/'; $pic = product_pic($p); ?>
 <article class="row">
-  <?php if ($any): ?><a class="row-pic" href="<?= e($u) ?>" tabindex="-1" aria-hidden="true"><?= $pic ? '<img src="/uploads/' . e($pic) . '" alt="" loading="lazy">' : '' ?></a><?php endif; ?>
+  <?php if ($any): ?><a class="row-pic" href="<?= e($u) ?>" tabindex="-1" aria-hidden="true"><?= $pic ? '<img src="/uploads/' . e(thumb($pic)) . '" alt="" loading="lazy">' : '' ?></a><?php endif; ?>
   <div class="row-text"><<?= $h ?>><a href="<?= e($u) ?>"><?= e($p['name']) ?></a></<?= $h ?>><p><?= t($p['short']) ?></p></div>
   <dl class="row-spec"><?php foreach (spec($p, true) as $k => $v) echo '<div><dt>' . e($k) . '</dt><dd>' . e($v) . '</dd></div>'; ?></dl>
   <div class="row-buy"><p><?= price_html($p) ?></p><?= $p['stock'] ? '<p class="stock">' . e($p['stock']) . '</p>' : '' ?><a class="btn btn-line" href="<?= e($u) ?>#zayavka">Заказать</a></div>
@@ -191,20 +191,22 @@ function rows_html($items, $h = 'h3') {
 function spec($p, $short = false) {
     $r = [];
     if (fraction($p)) $r['Кусок'] = fraction($p);
-    if ($p['kcal']) $r['Теплота'] = num($p['kcal']) . ' ккал/кг';
+    if ($p['kcal']) $r['Теплота'] = $p['kcal'] . ' ккал/кг';
     if ($p['ash'] !== '') $r['Зольность'] = $p['ash'] . ' %';
+    if (!empty($p['caking'])) $r['Спекание'] = $p['caking'];
     if ($short) return $r;
     if ($p['moisture'] !== '') $r['Влажность'] = $p['moisture'] . ' %';
     if ($p['grade']) $r['Марка'] = $p['grade'];
     if ($p['origin']) $r['Откуда'] = $p['origin'];
-    $r['Как отпускаем'] = $p['pack'] === 'мешок' ? 'в мешках' : 'россыпью';
+    $r['Как отпускаем'] = $p['pack'] === 'мешок' ? ($p['unit'] === 'биг-бэг' ? 'в биг-бэгах' : 'в мешках') : 'россыпью';
+    if (!empty($p['auto'])) $r['Автоматический котёл'] = 'подходит';
     if ($p['stock']) $r['Наличие'] = $p['stock'];
     return $r;
 }
 function calc_html($h = 'h2') {
-    $ps = array_values(array_filter(published('products'), function ($p) { return (int)$p['kcal'] > 0 && $p['pack'] !== 'мешок'; }));
+    $ps = array_values(array_filter(published('products'), function ($p) { return kcal_avg($p) > 0 && $p['pack'] !== 'мешок'; }));
     if (!$ps) return '';
-    $opt = ''; foreach ($ps as $p) $opt .= '<option value="' . (int)$p['kcal'] . '" data-price="' . ($p['unit'] === 'т' ? (float)$p['price'] : 0) . '">' . e($p['name']) . '</option>';
+    $opt = ''; foreach ($ps as $p) $opt .= '<option value="' . kcal_avg($p) . '" data-price="' . ($p['unit'] === 'т' ? (float)$p['price'] : 0) . '">' . e($p['name']) . '</option>';
     return '<form class="calc" data-calc><div class="calc-in">
 <label>Площадь дома, м²<span class="range"><input type="range" name="area_r" min="30" max="300" step="5" value="100" aria-label="Площадь дома ползунком"><input type="number" name="area" min="10" max="2000" value="100"></span></label>
 <fieldset><legend>Какой дом</legend><div class="seg"><label><input type="radio" name="q" value="120"><span>Тёплый</span></label><label><input type="radio" name="q" value="180" checked><span>Средний</span></label><label><input type="radio" name="q" value="260"><span>Холодный</span></label></div></fieldset>
@@ -227,13 +229,14 @@ function steps_html() { return '<ol class="steps"><li><h3>Звоните или 
 
 // ---------- страницы ----------
 function page_home($p) {
-    $faq = array_slice(published('faq'), 0, 5); $hero = hero_media(); $gal = array_slice(array_values(array_filter(media(), function ($m) { return empty($m['hero']); })), 0, 6);
+    $faq = array_slice(published('faq'), 0, 5); $ph = s('phones')[0]['number']; $hero = hero_media(); $vid = array_slice(media(null, 'video'), 0, 4); $gal = array_slice(array_values(array_filter(media('', 'photo'), function ($m) { return empty($m['hero']); })), 0, 6);
     ob_start(); ?>
-<section class="hero<?= $hero ? ' hero-pic' : '' ?>"><?php if ($hero && $hero['type'] === 'video'): ?><video class="hero-bg" src="/uploads/<?= e($hero['file']) ?>" autoplay muted loop playsinline aria-hidden="true"></video><?php elseif ($hero): ?><img class="hero-bg" src="/uploads/<?= e($hero['file']) ?>" alt="<?= e($hero['caption'] ?: 'Уголь на складе в Рубцовске') ?>" fetchpriority="high"><?php endif; ?>
-<div class="wrap hero-in"><h1><?= t($p['h1']) ?></h1><p class="lead"><?= t($p['lead']) ?></p>
-<p class="cta"><a class="btn" href="#zayavka">Рассчитать с доставкой</a><a class="btn btn-line" href="/ugol/">Посмотреть уголь</a></p></div></section>
-<section class="wrap sec"><div class="sec-head"><h2>Какой уголь выбрать</h2><p>Смотрите на размер куска: он должен проходить в топочную дверцу. Чем выше теплота и ниже зольность, тем меньше угля и золы.</p></div><?= rows_html(published('products')) ?></section>
-<?php if ($gal): ?><section class="wrap sec"><div class="sec-head"><h2>Наш уголь и доставка</h2><p><a href="/foto-i-video/">Все фото и видео</a></p></div><div class="gal"><?php foreach ($gal as $m) echo media_html($m); ?></div></section><?php endif; ?>
+<section class="hero<?= $hero ? ' hero-pic' : '' ?>"><div class="wrap hero-in"><h1><?= t($p['h1']) ?></h1><p class="lead"><?= t($p['lead']) ?></p>
+<p class="cta"><a class="btn" href="#zayavka">Рассчитать с доставкой</a><a class="btn btn-line" href="tel:<?= tel($ph) ?>"><?= e($ph) ?></a></p></div>
+<?php if ($hero && $hero['type'] === 'video'): ?><video class="hero-bg" src="/uploads/<?= e($hero['file']) ?>"<?= !empty($hero['poster']) ? ' poster="/uploads/' . e($hero['poster']) . '"' : '' ?> autoplay muted loop playsinline aria-hidden="true"></video><?php elseif ($hero): ?><img class="hero-bg" src="/uploads/<?= e($hero['file']) ?>"<?= srcset($hero['file'], $hero['w']) ?> sizes="(max-width:800px) 100vw, 55vw" alt="<?= e($hero['caption'] ?: 'Уголь в Рубцовске') ?>" fetchpriority="high"><?php endif; ?></section>
+<section class="wrap sec"><div class="sec-head"><h2>Какой уголь выбрать</h2><p>Смотрите на размер куска: он должен проходить в топочную дверцу. Чем выше теплота и ниже зольность, тем меньше угля и золы.</p></div><?= rows_html(array_slice(published('products'), 0, 6)) ?><p class="all"><a class="btn btn-line" href="/ugol/">Весь уголь: ещё <?= max(0, count(published('products')) - 6) ?></a></p></section>
+<?php if ($vid): ?><section class="dark"><div class="wrap sec"><div class="sec-head"><h2>Дробим, просеиваем, фасуем и проверяем в огне</h2><p>Видео с нашей базы. Нажмите, чтобы посмотреть.</p></div><div class="gal gal-v"><?php foreach ($vid as $m) echo media_html($m); ?></div></div></section><?php endif; ?>
+<?php if ($gal): ?><section class="wrap sec"><div class="sec-head"><h2>Наша техника и склад</h2><p><a href="/foto-i-video/">Все фото и видео</a></p></div><div class="gal"><?php foreach ($gal as $m) echo media_html($m); ?></div></section><?php endif; ?>
 <section class="band"><div class="wrap sec"><div class="sec-head"><h2>Сколько угля нужно на зиму</h2><p>Ориентир для дома в Рубцовске. Точный расход зависит от печи и утепления.</p></div><?= calc_html() ?></div></section>
 <section class="wrap sec"><h2>Как заказать</h2><?= steps_html() ?></section>
 <section class="wrap sec split"><div class="prose"><?= md($p['body']) ?></div><?= form_html() ?></section>
@@ -242,14 +245,14 @@ function page_home($p) {
     layout(meta($p, '/'), ob_get_clean());
 }
 function page_catalog($p) {
-    $all = published('products'); $pack = ['bulk' => 'россыпь', 'bags' => 'мешок'][$p['id']] ?? null;
-    $items = $pack ? array_values(array_filter($all, function ($x) use ($pack) { return $x['pack'] === $pack; })) : $all;
+    $all = published('products'); $pack = ['bulk' => 'россыпь', 'bags' => 'мешок'][$p['id']] ?? null; $auto = $p['id'] === 'auto';
+    $items = $pack ? array_values(array_filter($all, function ($x) use ($pack) { return $x['pack'] === $pack; })) : ($auto ? array_values(array_filter($all, function ($x) { return !empty($x['auto']); })) : $all);
     $path = "/{$p['slug']}/";
-    $tabs = ''; foreach (['/ugol/' => 'Весь уголь', '/ugol/rossypyu/' => 'Россыпью', '/ugol/v-meshkah/' => 'В мешках'] as $u => $t) $tabs .= '<a href="' . $u . '"' . ($u === $path ? ' aria-current="page"' : '') . '>' . $t . '</a>';
+    $tabs = ''; foreach (['/ugol/' => 'Весь уголь', '/ugol/rossypyu/' => 'Россыпью', '/ugol/v-meshkah/' => 'Мешки и биг-бэги', '/ugol/dlya-avtomaticheskih-kotlov/' => 'Для автоматических котлов'] as $u => $t) $tabs .= '<a href="' . $u . '"' . ($u === $path ? ' aria-current="page"' : '') . '>' . $t . '</a>';
     $html = '<div class="wrap page"><h1>' . t($p['h1']) . '</h1><p class="lead">' . t($p['lead']) . '</p><nav class="tabs" aria-label="Вид отпуска">' . $tabs . '</nav>'
         . ($items ? rows_html($items, 'h2') : '<p>Сейчас здесь пусто. Позвоните, подскажем, что есть на складе.</p>') . '<div class="split sec"><div class="prose">' . md($p['body']) . '</div>' . form_html() . '</div></div>';
     $list = ['@type' => 'ItemList', 'name' => $p['h1'], 'itemListElement' => array_map(function ($x, $i) { return ['@type' => 'ListItem', 'position' => $i + 1, 'url' => base() . "/ugol/{$x['slug']}/", 'name' => $x['name']]; }, $items, array_keys($items))];
-    $cr = ['/ugol/' => 'Уголь и цены']; if ($pack) $cr[$path] = $p['title'];
+    $cr = ['/ugol/' => 'Уголь и цены']; if ($pack || $auto) $cr[$path] = $p['title'];
     layout(meta($p, $path) + ['crumbs' => $cr, 'ld' => [$list]], $html);
 }
 function page_product($p) {
@@ -269,15 +272,16 @@ function page_product($p) {
         $offer = ['@type' => 'Offer', 'price' => (string)(float)$p['price'], 'priceCurrency' => 'RUB', 'url' => base() . $path, 'seller' => ['@id' => base() . '/#org'],
             'priceSpecification' => ['@type' => 'UnitPriceSpecification', 'price' => (string)(float)$p['price'], 'priceCurrency' => 'RUB', 'unitText' => $p['unit']]];
         if ($p['stock'] === 'в наличии') $offer['availability'] = 'https://schema.org/InStock'; elseif ($p['stock'] === 'под заказ') $offer['availability'] = 'https://schema.org/PreOrder';
-        $ld[] = ['@type' => 'Product', 'name' => $p['name'], 'description' => $p['short'], 'category' => 'Каменный уголь', 'image' => base() . ($img ?: og_image()), 'additionalProperty' => $props, 'offers' => $offer];
+        $ld[] = ['@type' => 'Product', 'name' => $p['name'], 'description' => $p['short'], 'category' => 'Уголь', 'image' => base() . ($img ?: og_image()), 'additionalProperty' => $props, 'offers' => $offer];
     }
-    $p['seo_title'] = $p['seo_title'] ?: $p['name'] . ' — купить в Рубцовске с доставкой | ' . s('name');
-    $p['seo_desc'] = $p['seo_desc'] ?: clip($p['name'] . ' в Рубцовске. ' . $p['short'] . ' Доставка по городу и району, самовывоз. Тел. ' . $ph, 180);
+    $p['seo_title'] = $p['seo_title'] ?: (mb_stripos($p['name'], 'уголь') === 0 ? '' : 'Уголь ') . $p['name'] . ' в Рубцовске | ' . s('name');
+    $p['seo_desc'] = $p['seo_desc'] ?: clip(str_replace(' ()', '', $p['name'] . ' (' . implode(', ', array_filter([$p['kcal'] ? $p['kcal'] . ' ккал/кг' : '', $p['ash'] !== '' ? 'зола ' . $p['ash'] . ' %' : '', fraction($p)])) . '). ' . $p['short'] . ' Рубцовск, доставка по городу и району. Тел. ' . $ph), 185);
     layout(meta($p, $path) + ['crumbs' => ['/ugol/' => 'Уголь и цены', $path => $p['name']], 'ld' => $ld] + ($img ? ['image' => $img] : []), $html);
 }
 function page_media($p) {
-    $all = media(); $h = ''; foreach ($all as $i => $m) $h .= media_html($m, $i < 3);
-    layout(meta($p, '/foto-i-video/') + ['noindex' => $all ? 0 : 1, 'crumbs' => ['/foto-i-video/' => $p['title']]], '<div class="wrap page"><h1>' . t($p['h1']) . '</h1><p class="lead">' . t($p['lead']) . '</p>' . ($h ? '<div class="gal">' . $h . '</div>' : '<p>Фото ещё не добавлены. Позвоните, пришлём в мессенджер.</p>') . '<div class="split sec"><div class="prose">' . md($p['body']) . '</div>' . form_html() . '</div></div>');
+    $all = media(); $h = ''; $ld = [];
+    foreach ($all as $m) if ($m['type'] === 'video' && !empty($m['poster']) && $m['caption']) $ld[] = ['@type' => 'VideoObject', 'name' => $m['caption'], 'description' => $m['caption'] . '. Видео с базы ' . s('name') . ' в Рубцовске.', 'thumbnailUrl' => base() . '/uploads/' . $m['poster'], 'contentUrl' => base() . '/uploads/' . $m['file'], 'uploadDate' => $m['date'] . 'T12:00:00+07:00']; $n = 0; $v = ''; foreach ($all as $m) if ($m['type'] === 'video') $v .= media_html($m); else $h .= media_html($m, $n++ < 3);
+    layout(meta($p, '/foto-i-video/') + ['noindex' => $all ? 0 : 1, 'ld' => $ld, 'crumbs' => ['/foto-i-video/' => $p['title']]], '<div class="wrap page"><h1>' . t($p['h1']) . '</h1><p class="lead">' . t($p['lead']) . '</p>' . ($all ? ($v ? '<h2 class="gh">Видео</h2><div class="gal gal-v">' . $v . '</div>' : '') . ($h ? '<h2 class="gh">Фото</h2><div class="gal">' . $h . '</div>' : '') : '<p>Фото ещё не добавлены. Позвоните, пришлём в мессенджер.</p>') . '<div class="split sec"><div class="prose">' . md($p['body']) . '</div>' . form_html() . '</div></div>');
 }
 function page_calc($p) {
     layout(meta($p, "/{$p['slug']}/") + ['crumbs' => ["/{$p['slug']}/" => $p['title']]], '<div class="wrap page"><h1>' . t($p['h1']) . '</h1><p class="lead">' . t($p['lead']) . '</p>' . calc_html() . '<div class="split sec"><div class="prose">' . md($p['body']) . '</div>' . form_html() . '</div></div>');

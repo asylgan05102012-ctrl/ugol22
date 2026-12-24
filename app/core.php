@@ -125,13 +125,15 @@ function md($text) {
 }
 
 // ---------- товар ----------
+/** Среднее значение теплоты: «5600–5850» → 5725 */
+function kcal_avg($p) { preg_match_all('/\d{4}/', str_replace(' ', '', (string)$p['kcal']), $m); return $m[0] ? (int)round(array_sum($m[0]) / count($m[0])) : 0; }
 function fraction($p) {
     if (($p['fraction_to'] ?? '') === '') return '';
     return (int)$p['fraction_from'] . '–' . (int)$p['fraction_to'] . ' мм';
 }
 function price_html($p) {
-    if ((float)($p['price'] ?? 0) > 0) return '<b class="price">' . num($p['price']) . ' ₽</b> <span class="unit">за ' . ($p['unit'] === 'мешок' ? 'мешок' : 'тонну') . '</span>';
-    return '<b class="price price-ask">Цена по телефону</b>';
+    if ((float)($p['price'] ?? 0) > 0) return '<b class="price">' . num($p['price']) . ' ₽</b> <span class="unit">за ' . ($p['unit'] === 'т' ? 'тонну' : e($p['unit'])) . '</span>';
+    return '<b class="price price-ask">Цену на сегодня</b> <span class="unit">назовём по телефону</span>';
 }
 // ---------- фото и видео ----------
 function media($product = null, $type = null) {
@@ -139,18 +141,21 @@ function media($product = null, $type = null) {
         return ($product === null || $m['product'] === $product) && ($type === null || $m['type'] === $type) && is_file(PUB . '/uploads/' . $m['file']);
     }));
 }
+/** Уменьшенная копия фото, если она есть */
+function thumb($file) { $t = preg_replace('/\.(webp|jpg)$/', '_640.$1', $file); return is_file(PUB . '/uploads/' . $t) ? $t : $file; }
+function srcset($file, $w) { $t = thumb($file); return $t === $file || !$w ? '' : ' srcset="/uploads/' . e($t) . ' 640w, /uploads/' . e($file) . ' ' . (int)$w . 'w"'; }
 function media_html($m, $eager = false) {
     $u = '/uploads/' . e($m['file']); $c = $m['caption'];
-    if ($m['type'] === 'video') return '<figure class="m m-video"><video controls playsinline preload="metadata" src="' . $u . '#t=0.1"' . ($c ? ' aria-label="' . e($c) . '"' : '') . '></video>' . ($c ? '<figcaption>' . t($c) . '</figcaption>' : '') . '</figure>';
+    if ($m['type'] === 'video') return '<figure class="m m-video"><video controls playsinline ' . (!empty($m['poster']) ? 'preload="none" poster="/uploads/' . e($m['poster']) . '" src="' . $u . '"' : 'preload="metadata" src="' . $u . '#t=0.1"') . ($c ? ' aria-label="' . e($c) . '"' : '') . '></video>' . ($c ? '<figcaption>' . t($c) . '</figcaption>' : '') . '</figure>';
     $w = !empty($m['w']) ? ' width="' . (int)$m['w'] . '" height="' . (int)$m['h'] . '"' : '';
-    return '<figure class="m"><a href="' . $u . '" data-zoom><img src="' . $u . '"' . $w . ' alt="' . e($c ?: 'Уголь на складе в Рубцовске') . '"' . ($eager ? '' : ' loading="lazy"') . '></a>' . ($c ? '<figcaption>' . t($c) . '</figcaption>' : '') . '</figure>';
+    return '<figure class="m"><a href="' . $u . '" data-zoom><img src="/uploads/' . e(thumb($m['file'])) . '"' . $w . ' alt="' . e($c ?: 'Уголь на складе в Рубцовске') . '"' . ($eager ? '' : ' loading="lazy"') . '></a>' . ($c ? '<figcaption>' . t($c) . '</figcaption>' : '') . '</figure>';
 }
 function product_pic($p) {
     if ($p['photo'] && is_file(PUB . '/uploads/' . $p['photo'])) return $p['photo'];
     $m = media($p['id'], 'photo'); return $m ? $m[0]['file'] : '';
 }
 function hero_media() { foreach (media() as $m) if (!empty($m['hero'])) return $m; return null; }
-function og_image() { $h = hero_media(); if ($h && $h['type'] === 'photo') return '/uploads/' . $h['file']; $m = media(null, 'photo'); return $m ? '/uploads/' . $m[0]['file'] : '/assets/img/og.png'; }
+function og_image() { return '/assets/img/og.png'; }
 
 // ---------- микроразметка ----------
 function ld($x) { return '<script type="application/ld+json">' . json_encode($x, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) . "</script>\n"; }
@@ -158,7 +163,7 @@ function ld_org() {
     $a = s('addresses'); $m = $a[0]; $b = base();
     $o = ['@type' => 'LocalBusiness', '@id' => "$b/#org", 'name' => s('name'), 'url' => "$b/", 'telephone' => tel(s('phones')[0]['number']), 'email' => s('email'),
         'image' => $b . og_image(), 'logo' => $b . '/assets/img/icon-512.png',
-        'description' => 'Продажа каменного угля россыпью и в мешках в Рубцовске, доставка по городу и району.',
+        'description' => 'Уголь россыпью, в мешках и биг-бэгах в Рубцовске, доставка своими машинами по городу и району.',
         'address' => ['@type' => 'PostalAddress', 'streetAddress' => $m['street'], 'addressLocality' => 'Рубцовск', 'addressRegion' => 'Алтайский край', 'addressCountry' => 'RU'],
         'openingHoursSpecification' => [['@type' => 'OpeningHoursSpecification', 'dayOfWeek' => ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], 'opens' => s('opens'), 'closes' => s('closes')]],
         'areaServed' => [['@type' => 'City', 'name' => 'Рубцовск'], ['@type' => 'AdministrativeArea', 'name' => 'Рубцовский район']],
