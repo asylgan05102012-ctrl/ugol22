@@ -24,7 +24,7 @@ jobs:
           if [ -z "$SSH_HOST" ] || [ -z "$SSH_USER" ] || [ -z "$SSHPASS" ]; then
             echo "::warning::Добавьте секреты SSH_HOST, SSH_USER и SSH_PASSWORD. Сайт пока не выложен."
           else echo "ready=1" >> "$GITHUB_OUTPUT"; fi
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         if: steps.gate.outputs.ready
       - name: Проверить код
         if: steps.gate.outputs.ready
@@ -34,12 +34,25 @@ jobs:
         run: |
           command -v sshpass >/dev/null || (sudo apt-get update -q && sudo apt-get install -yq sshpass)
           tar -czf site.tgz app public_html
-          O="-o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 -o PreferredAuthentications=password,keyboard-interactive -o PubkeyAuthentication=no"
+          O="-o StrictHostKeyChecking=accept-new -o ConnectTimeout=25 -o ServerAliveInterval=10 -o ServerAliveCountMax=6 -o PreferredAuthentications=password,keyboard-interactive -o PubkeyAuthentication=no"
           N="ugolsnab22-$GITHUB_RUN_ID"
-          sshpass -e scp $O site.tgz "$SSH_USER@$SSH_HOST:$N.tgz"
-          sshpass -e scp $O deploy/remote.sh "$SSH_USER@$SSH_HOST:$N.sh"
-          sshpass -e ssh $O "$SSH_USER@$SSH_HOST" "bash $N.sh \"\$HOME/$N.tgz\" $(printf %q "$DEPLOY_PATH"); r=\$?; rm -f $N.sh $N.tgz; exit \$r"
+          # связь с хостингом иногда обрывается: повторяем только сетевые сбои
+          try() {
+            for n in 1 2 3 4 5; do
+              r=0; "$@" 2>err.txt || r=$?
+              cat err.txt >&2
+              [ "$r" -eq 0 ] && return 0
+              if [ "$r" -eq 5 ]; then echo "::error::Хостинг не принял логин или пароль SSH."; return 5; fi
+              [ "$r" -ne 255 ] && return "$r"
+              echo "::warning::Попытка $n: $(grep -v '^Warning: Permanently' err.txt | tail -1)"
+              sleep $((n * 15))
+            done
+            echo "::error::Хостинг не отвечает по SSH после пяти попыток."; return 255
+          }
+          try sshpass -e scp $O site.tgz "$SSH_USER@$SSH_HOST:$N.tgz"
+          try sshpass -e scp $O deploy/remote.sh "$SSH_USER@$SSH_HOST:$N.sh"
+          try sshpass -e ssh $O "$SSH_USER@$SSH_HOST" "bash $N.sh \"\$HOME/$N.tgz\" $(printf %q "$DEPLOY_PATH"); r=\$?; rm -f $N.sh $N.tgz; exit \$r"
       - name: Проверить сайт
         if: steps.gate.outputs.ready
         run: |
-          curl -sL -m 30 https://ugolsnab22.ru/ | grep -q 'Угольснаб22' && echo "Сайт открывается" || echo "::warning::Файлы на хостинге, но https://ugolsnab22.ru пока не открывается. Проверьте домен, SSL и версию PHP."
+          curl -sL -m 30 https://ugolsnab22.ru/ | grep -q 'hero-video' && echo "Сайт открывается" || echo "::warning::Файлы на хостинге, но новая главная на https://ugolsnab22.ru не видна. Проверьте домен, SSL и версию PHP."
