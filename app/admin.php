@@ -6,7 +6,7 @@ function admin_schema($t) {
             ['name', 'Название', 'text', '', 1], ['slug', 'Адрес страницы', 'slug', 'Латиница, цифры и дефис. Пусто — сделаем из названия.'],
             ['price', 'Цена, ₽', 'num', 'Пусто — на сайте будет «Цена по телефону».'], ['unit', 'Цена за', ['т', 'мешок']],
             ['stock', 'Наличие', ['', 'в наличии', 'под заказ']], ['pack', 'Как отпускаем', ['россыпь', 'мешок']],
-            ['grade', 'Марка', 'text'], ['origin', 'Откуда', 'text'], ['fraction_from', 'Кусок от, мм', 'num'], ['fraction_to', 'Кусок до, мм', 'num', 'По этим числам сайт рисует куски в масштабе.'],
+            ['grade', 'Марка', 'text'], ['origin', 'Откуда', 'text'], ['fraction_from', 'Кусок от, мм', 'num'], ['fraction_to', 'Кусок до, мм', 'num'],
             ['kcal', 'Теплота, ккал/кг', 'num'], ['ash', 'Зольность, %', 'num'], ['moisture', 'Влажность, %', 'num'], ['sort', 'Порядок', 'num', 'Меньше — выше в списке.'],
             ['photo', 'Фото', 'photo'], ['short', 'Коротко', 'area', 'Одно-два предложения для каталога.'], ['body', 'Описание', 'md'], ['published', 'Показывать на сайте', 'bool']], $seo)],
         'pages' => ['title' => 'Страницы', 'one' => 'страницу', 'url' => '/', 'fields' => array_merge([
@@ -32,7 +32,7 @@ function admin_run($path) {
     session_set_cookie_params(['lifetime' => 0, 'path' => '/admin', 'secure' => is_https(), 'httponly' => true, 'samesite' => 'Strict']);
     session_start();
     header('Cache-Control: no-store'); header('X-Robots-Tag: noindex, nofollow'); header('X-Frame-Options: DENY');
-    header("Content-Security-Policy: default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'");
+    header("Content-Security-Policy: default-src 'self'; img-src 'self' data: blob:; media-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'");
     if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(20));
     if (substr($path, -1) !== '/') { header("Location: $path/", true, 301); return; }
     $post = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
@@ -44,6 +44,7 @@ function admin_run($path) {
     if ($a === 'logout' && $post) { $_SESSION = []; session_destroy(); header('Location: /admin/', true, 303); return; }
     if ($a === '') return admin_home();
     if ($a === 'leads') return admin_leads($post, $id);
+    if ($a === 'media') return admin_media($post, $id);
     if ($a === 'settings') return admin_settings($post);
     if ($a === 'password' && $post) return admin_password($user);
     if ($a === 'backup') return admin_backup();
@@ -87,7 +88,7 @@ function admin_page($title, $html, $menu = true) {
     echo '<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>' . e($title) . ' | Админка</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="' . asset('css/admin.css') . '"></head><body class="' . ($menu ? '' : 'solo') . '">';
     if ($menu) {
         echo '<aside><a class="site" href="/" target="_blank">' . e(s('name')) . '<small>Открыть сайт</small></a><nav>';
-        foreach (['/admin/' => 'Обзор', '/admin/leads/' => 'Заявки', '/admin/products/' => 'Уголь', '/admin/pages/' => 'Страницы', '/admin/articles/' => 'Статьи', '/admin/faq/' => 'Вопросы', '/admin/settings/' => 'Настройки'] as $u => $t)
+        foreach (['/admin/' => 'Обзор', '/admin/leads/' => 'Заявки', '/admin/products/' => 'Уголь', '/admin/media/' => 'Фото и видео', '/admin/pages/' => 'Страницы', '/admin/articles/' => 'Статьи', '/admin/faq/' => 'Вопросы', '/admin/settings/' => 'Настройки'] as $u => $t)
             echo '<a href="' . $u . '"' . (($u === '/admin/' ? $cur === $u : strpos($cur, $u) === 0) ? ' aria-current="page"' : '') . '>' . $t . ($u === '/admin/leads/' && $new ? ' <b>' . $new . '</b>' : '') . '</a>';
         echo '</nav><form method="post" action="/admin/logout/">' . csrf_field() . '<button>Выйти</button></form></aside>';
     }
@@ -95,9 +96,10 @@ function admin_page($title, $html, $menu = true) {
 }
 function admin_home() {
     $ps = published('products'); $todo = [];
-    $np = count(array_filter($ps, function ($p) { return !(float)$p['price']; })); $nf = count(array_filter($ps, function ($p) { return !$p['photo']; }));
+    $np = count(array_filter($ps, function ($p) { return !(float)$p['price']; })); $nf = count(array_filter($ps, function ($p) { return !product_pic($p); }));
     if ($np) $todo[] = ["Укажите цены: без цены товаров — $np. С ценой страница получит разметку товара для поиска.", '/admin/products/'];
     if ($nf) $todo[] = ["Добавьте фото угля: без фото товаров — $nf.", '/admin/products/'];
+    if (!hero_media()) $todo[] = ['Загрузите фото и видео и выберите кадр для главного экрана.', '/admin/media/'];
     if (!s('legal_name')) $todo[] = ['Заполните юридическое название и ИНН. Они нужны в политике обработки данных.', '/admin/settings/'];
     if (!s('indexing')) $todo[] = ['Сайт закрыт от поисковиков. Откройте его, когда всё проверите.', '/admin/settings/'];
     if (!s('yandex_verification')) $todo[] = ['Подключите Яндекс Вебмастер: вставьте код подтверждения.', '/admin/settings/'];
@@ -213,6 +215,78 @@ function save_photo($f, &$err) {
     if (!@imagejpeg($o, PUB . "/uploads/$n", 84)) { $err = 'Нет прав на запись в папку uploads.'; return null; }
     return $n;
 }
+/** Добавляет запись о файле в uploads; фото приводит к общему размеру */
+function media_add($tmp, $origName, $size, $moved, &$err) {
+    $mime = function_exists('finfo_open') ? finfo_file(finfo_open(FILEINFO_MIME_TYPE), $tmp) : mime_content_type($tmp);
+    $m = ['id' => bin2hex(random_bytes(5)), 'caption' => '', 'product' => '', 'hero' => 0, 'published' => 1, 'sort' => 100, 'w' => 0, 'h' => 0];
+    $m['slug'] = $m['id'];
+    $ext = ['video/mp4' => 'mp4', 'video/x-m4v' => 'mp4', 'video/webm' => 'webm', 'video/quicktime' => 'mov'][$mime] ?? null;
+    if ($ext) {
+        $m['type'] = 'video'; $m['file'] = bin2hex(random_bytes(8)) . ".$ext"; $to = PUB . '/uploads/' . $m['file'];
+        if (!($moved ? move_uploaded_file($tmp, $to) : rename($tmp, $to))) { $err = "$origName: нет прав на запись в uploads."; return null; }
+        @chmod($to, 0644); return $m;
+    }
+    $n = save_photo(['error' => 0, 'size' => $size, 'tmp_name' => $tmp], $err);
+    if (!$n) { $err = "$origName: $err"; return null; }
+    $i = getimagesize(PUB . "/uploads/$n"); if (!$moved) @unlink($tmp);
+    return ['type' => 'photo', 'file' => $n, 'w' => $i[0], 'h' => $i[1]] + $m;
+}
+/** Файлы, которые положили в uploads через файловый менеджер */
+function media_loose() {
+    $used = []; foreach (load('media') as $m) $used[$m['file']] = 1; foreach (['products', 'articles'] as $t) foreach (load($t) as $x) if (!empty($x['photo'])) $used[$x['photo']] = 1;
+    $r = []; if (!is_dir(PUB . '/uploads')) return $r;
+    $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PUB . '/uploads', FilesystemIterator::SKIP_DOTS));
+    foreach ($it as $f) if (!$f->isLink() && $f->isFile() && preg_match('/\\.(jpe?g|png|webp|mp4|m4v|webm|mov)$/i', $f->getFilename()) && !isset($used[$f->getFilename()])) $r[] = $f->getPathname();
+    sort($r); return $r;
+}
+function admin_media($post, $id) {
+    if ($post && $id === 'upload') {
+        $add = []; $bad = []; $f = $_FILES['files'] ?? null;
+        if ($f && is_array($f['name'])) foreach ($f['name'] as $i => $n) {
+            if ($f['error'][$i] === UPLOAD_ERR_NO_FILE) continue;
+            if ($f['error'][$i] !== UPLOAD_ERR_OK) { $bad[] = "$n: больше лимита хостинга"; continue; }
+            $e2 = ''; $m = media_add($f['tmp_name'][$i], $n, $f['size'][$i], true, $e2); if ($m) $add[] = $m; else $bad[] = $e2;
+        }
+        return media_finish($add, $bad);
+    }
+    if ($post && $id === 'import') {
+        @set_time_limit(300); $add = []; $bad = []; $list = media_loose();
+        foreach (array_slice($list, 0, 40) as $path) { $e2 = ''; $m = media_add($path, basename($path), filesize($path), false, $e2); if ($m) $add[] = $m; else $bad[] = $e2; }
+        return media_finish($add, $bad);
+    }
+    if ($post && $id) {
+        $del = post('delete') === '1'; $file = '';
+        update('media', function ($d) use ($id, $del, &$file) {
+            foreach ($d as $i => $m) {
+                if ($m['id'] !== $id) { if (!$del && post('hero')) $d[$i]['hero'] = 0; continue; }
+                if ($del) { $file = $m['file']; unset($d[$i]); continue; }
+                $d[$i] = ['caption' => post('caption', 200), 'product' => post('product', 40), 'hero' => post('hero') ? 1 : 0, 'published' => post('published') ? 1 : 0, 'sort' => (int)post('sort')] + $m;
+            }
+            return array_values($d);
+        });
+        if ($file) @unlink(PUB . '/uploads/' . basename($file));
+        go('/admin/media/', $del ? 'Файл удалён.' : 'Сохранено.');
+    }
+    $loose = count(media_loose());
+    $h = '<form method="post" action="/admin/media/upload/" enctype="multipart/form-data" class="up">' . csrf_field() . '<label>Выберите фото и видео<small>Можно несколько сразу. Фото: JPG, PNG, WebP. Видео: MP4, WebM, MOV. Сервер принимает до ' . e(ini_get('upload_max_filesize')) . 'Б на файл и до ' . e(ini_get('post_max_size')) . 'Б за раз.</small><input type="file" name="files[]" multiple required accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime"></label><button class="b">Загрузить</button></form>';
+    $h .= $loose ? '<form method="post" action="/admin/media/import/" class="up">' . csrf_field() . '<p>В папке uploads лежат новые файлы: ' . $loose . '.</p><button class="b">Добавить их на сайт</button></form>' : '<p class="empty">Большие видео положите в папку public_html/uploads через файловый менеджер хостинга, затем обновите эту страницу: появится кнопка «Добавить их на сайт».</p>';
+    $rows = load('media'); usort($rows, function ($a, $b) { return $a['sort'] <=> $b['sort']; });
+    $h .= '<div class="mgrid">';
+    foreach ($rows as $m) {
+        $o = '<option value="">Общая галерея</option>'; foreach (load('products') as $p) $o .= '<option value="' . e($p['id']) . '"' . ($p['id'] === $m['product'] ? ' selected' : '') . '>' . e($p['name']) . '</option>';
+        $u = '/uploads/' . e($m['file']);
+        $h .= '<form method="post" action="/admin/media/' . e($m['id']) . '/">' . csrf_field() . ($m['type'] === 'video' ? "<video controls preload=\"metadata\" src=\"$u#t=0.1\"></video>" : "<img src=\"$u\" alt=\"\" loading=\"lazy\">") . '<label>Подпись<input name="caption" value="' . e($m['caption']) . '"></label><label>К какому углю<select name="product">' . $o . '</select></label><label>Порядок<input name="sort" inputmode="numeric" value="' . (int)$m['sort'] . '"></label><label class="chk"><input type="checkbox" name="hero" value="1"' . ($m['hero'] ? ' checked' : '') . '> На главный экран</label><label class="chk"><input type="checkbox" name="published" value="1"' . ($m['published'] ? ' checked' : '') . '> Показывать на сайте</label><div><button class="b line">Сохранить</button> <button class="del" name="delete" value="1" data-confirm>Удалить</button></div></form>';
+    }
+    admin_page('Фото и видео', $h . '</div>');
+}
+function media_finish($add, $bad) {
+    if ($add) update('media', function ($d) use ($add) {
+        $has = false; foreach ($d as $m) if (!empty($m['hero'])) $has = true;
+        if (!$has) foreach ($add as $i => $m) if ($m['type'] === 'photo' && $m['w'] > $m['h']) { $add[$i]['hero'] = 1; break; }
+        return array_merge($d, $add);
+    });
+    go('/admin/media/', 'Добавлено файлов: ' . count($add) . '.' . ($bad ? ' Не удалось: ' . implode('; ', $bad) : ''), (bool)$bad);
+}
 function admin_settings($post) {
     $txt = ['name' => 'Название сайта', 'base_url' => 'Адрес сайта', 'email' => 'Почта на сайте', 'notify_email' => 'Куда слать заявки', 'hours' => 'Часы работы', 'opens' => 'Открытие (08:00)', 'closes' => 'Закрытие (18:00)', 'telegram' => 'Ссылка Telegram', 'whatsapp' => 'Ссылка WhatsApp', 'max' => 'Ссылка MAX', 'parent_name' => 'Основная компания', 'parent_url' => 'Её сайт'];
     $leg = ['legal_name' => 'Юридическое название', 'inn' => 'ИНН', 'ogrn' => 'ОГРН или ОГРНИП', 'legal_address' => 'Юридический адрес'];
@@ -250,7 +324,7 @@ function admin_password($user) {
     $_SESSION['ok'] = substr(hash('sha256', $h), 0, 16); go('/admin/settings/', 'Пароль изменён. На других устройствах нужно войти заново.');
 }
 function admin_backup() {
-    $o = []; foreach (['settings', 'products', 'pages', 'articles', 'faq', 'leads'] as $k) $o[$k] = load($k);
+    $o = []; foreach (['settings', 'products', 'pages', 'articles', 'faq', 'media', 'leads'] as $k) $o[$k] = load($k);
     header('Content-Type: application/json; charset=utf-8'); header('Content-Disposition: attachment; filename="ugolsnab22-' . date('Y-m-d') . '.json"');
     echo json_encode($o, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
 }

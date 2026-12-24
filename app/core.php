@@ -133,30 +133,31 @@ function price_html($p) {
     if ((float)($p['price'] ?? 0) > 0) return '<b class="price">' . num($p['price']) . ' ₽</b> <span class="unit">за ' . ($p['unit'] === 'мешок' ? 'мешок' : 'тонну') . '</span>';
     return '<b class="price price-ask">Цена по телефону</b>';
 }
-/** Куски угля в масштабе: $k — пикселей на миллиметр, $w — ширина полосы */
-function lumps($p, $k, $w) {
-    if (($p['fraction_to'] ?? '') === '') return '';
-    $min = max(6, (int)$p['fraction_from']); $max = max($min, (int)$p['fraction_to']);
-    $seed = crc32($p['slug']); $rnd = function () use (&$seed) { $seed = ($seed * 1103515245 + 12345) & 0x7fffffff; return $seed / 0x7fffffff; };
-    $h = ''; $n = $seed % 8; $x = 0; $i = 0; $limit = $w - 50 * $k - 14;
-    while ($i < 40) {
-        $r = $i === 0 ? ($max > 200 ? .72 : .94) : ($i === 1 ? .22 : pow($rnd(), 1.6));
-        $size = $min + ($max - $min) * $r; $px = max(5, round($size * $k));
-        if ($x + $px > $limit) { if ($i > 38 || $x > $limit * .95) break; $i++; continue; }
-        $n = ($n + 1 + (int)floor($rnd() * 4)) % 8;
-        $h .= '<img src="/assets/img/lump' . $n . '.webp" alt="" width="' . $px . '" height="' . $px . '" loading="lazy">';
-        $x += $px + 3; $i++;
-    }
-    $bw = round(50 * $k); $bh = round(37 * $k);
-    return '<div class="lumps" role="img" aria-label="Куски ' . e(fraction($p)) . ' рядом со спичечным коробком">' . $h . '<i class="box" style="width:' . $bw . 'px;height:' . $bh . 'px"></i></div>';
+// ---------- фото и видео ----------
+function media($product = null, $type = null) {
+    return array_values(array_filter(published('media'), function ($m) use ($product, $type) {
+        return ($product === null || $m['product'] === $product) && ($type === null || $m['type'] === $type) && is_file(PUB . '/uploads/' . $m['file']);
+    }));
 }
+function media_html($m, $eager = false) {
+    $u = '/uploads/' . e($m['file']); $c = $m['caption'];
+    if ($m['type'] === 'video') return '<figure class="m m-video"><video controls playsinline preload="metadata" src="' . $u . '#t=0.1"' . ($c ? ' aria-label="' . e($c) . '"' : '') . '></video>' . ($c ? '<figcaption>' . t($c) . '</figcaption>' : '') . '</figure>';
+    $w = !empty($m['w']) ? ' width="' . (int)$m['w'] . '" height="' . (int)$m['h'] . '"' : '';
+    return '<figure class="m"><a href="' . $u . '" data-zoom><img src="' . $u . '"' . $w . ' alt="' . e($c ?: 'Уголь на складе в Рубцовске') . '"' . ($eager ? '' : ' loading="lazy"') . '></a>' . ($c ? '<figcaption>' . t($c) . '</figcaption>' : '') . '</figure>';
+}
+function product_pic($p) {
+    if ($p['photo'] && is_file(PUB . '/uploads/' . $p['photo'])) return $p['photo'];
+    $m = media($p['id'], 'photo'); return $m ? $m[0]['file'] : '';
+}
+function hero_media() { foreach (media() as $m) if (!empty($m['hero'])) return $m; return null; }
+function og_image() { $h = hero_media(); if ($h && $h['type'] === 'photo') return '/uploads/' . $h['file']; $m = media(null, 'photo'); return $m ? '/uploads/' . $m[0]['file'] : '/assets/img/og.png'; }
 
 // ---------- микроразметка ----------
 function ld($x) { return '<script type="application/ld+json">' . json_encode($x, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) . "</script>\n"; }
 function ld_org() {
     $a = s('addresses'); $m = $a[0]; $b = base();
     $o = ['@type' => 'LocalBusiness', '@id' => "$b/#org", 'name' => s('name'), 'url' => "$b/", 'telephone' => tel(s('phones')[0]['number']), 'email' => s('email'),
-        'image' => $b . '/assets/img/og.png', 'logo' => $b . '/assets/img/icon-512.png',
+        'image' => $b . og_image(), 'logo' => $b . '/assets/img/icon-512.png',
         'description' => 'Продажа каменного угля россыпью и в мешках в Рубцовске, доставка по городу и району.',
         'address' => ['@type' => 'PostalAddress', 'streetAddress' => $m['street'], 'addressLocality' => 'Рубцовск', 'addressRegion' => 'Алтайский край', 'addressCountry' => 'RU'],
         'openingHoursSpecification' => [['@type' => 'OpeningHoursSpecification', 'dayOfWeek' => ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], 'opens' => s('opens'), 'closes' => s('closes')]],

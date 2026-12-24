@@ -21,6 +21,10 @@ $$('[data-calc]').forEach(function(c){
   c.addEventListener('submit',function(e){e.preventDefault()});
   $('[data-calc-go]',c).addEventListener('click',function(){var f=$('#zayavka');if(f){f.elements.amount.value=fmt(t,1)+' т (расчёт на зиму)';var o=c.elements.kcal;f.elements.product.value=o.options[o.selectedIndex].text}});
   run()});
+if(window.HTMLDialogElement)$$('[data-zoom]').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();
+  var d=document.createElement('dialog'),i=new Image(),b=document.createElement('button');d.className='zoom';i.src=a.href;i.alt=$('img',a).alt;b.className='btn';b.textContent='Закрыть';d.append(i,b);document.body.append(d);
+  d.addEventListener('click',function(){d.close()});d.addEventListener('close',function(){d.remove()});d.showModal()})});
+var hv=$('video.hero-bg');if(hv&&matchMedia('(prefers-reduced-motion:reduce)').matches){hv.autoplay=false;hv.pause()}
 var k=$('.cookie');
 if(k){var id=+k.dataset.metrika,v=null;try{v=localStorage.getItem('metrika')}catch(e){}
   var on=function(){window.__ym=id;window.ym=window.ym||function(){(ym.a=ym.a||[]).push(arguments)};ym.l=+new Date;var s=document.createElement('script');s.async=1;s.src='https://mc.yandex.ru/metrika/tag.js';document.head.appendChild(s);ym(id,'init',{clickmap:true,trackLinks:true,accurateTrackBounce:true})};
