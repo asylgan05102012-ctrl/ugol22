@@ -1,0 +1,59 @@
+name: Выложить СпецСервис22
+on:
+  push:
+    branches: [main]
+    paths: ['specservis22/**', 'deploy/**', '.github/workflows/deploy-specservis22.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSHPASS: ${{ secrets.SSH_PASSWORD }}
+      DEPLOY_PATH: ${{ vars.DEPLOY_PATH_SPECSERVIS }}
+    steps:
+      - name: Проверить доступы
+        id: gate
+        run: |
+          if [ -z "$SSH_HOST" ] || [ -z "$SSH_USER" ] || [ -z "$SSHPASS" ]; then
+            echo "::warning::Добавьте секреты SSH_HOST, SSH_USER и SSH_PASSWORD. Сайт пока не выложен."
+          else echo "ready=1" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v5
+        if: steps.gate.outputs.ready
+      - name: Проверить код
+        if: steps.gate.outputs.ready
+        run: find specservis22/app specservis22/public_html -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Выложить
+        if: steps.gate.outputs.ready
+        run: |
+          command -v sshpass >/dev/null || (sudo apt-get update -q && sudo apt-get install -yq sshpass)
+          tar -czf site.tgz -C specservis22 app public_html
+          O="-o StrictHostKeyChecking=accept-new -o ConnectTimeout=25 -o ServerAliveInterval=10 -o ServerAliveCountMax=6 -o PreferredAuthentications=password,keyboard-interactive -o PubkeyAuthentication=no"
+          N="specservis22-$GITHUB_RUN_ID"
+          # связь с хостингом иногда обрывается: повторяем только сетевые сбои
+          try() {
+            for n in 1 2 3 4 5; do
+              r=0; "$@" 2>err.txt || r=$?
+              cat err.txt >&2
+              [ "$r" -eq 0 ] && return 0
+              if [ "$r" -eq 5 ]; then echo "::error::Хостинг не принял логин или пароль SSH."; return 5; fi
+              [ "$r" -ne 255 ] && return "$r"
+              echo "::warning::Попытка $n: $(grep -v '^Warning: Permanently' err.txt | tail -1)"
+              sleep $((n * 15))
+            done
+            echo "::error::Хостинг не отвечает по SSH после пяти попыток."; return 255
+          }
+          try sshpass -e scp $O site.tgz "$SSH_USER@$SSH_HOST:$N.tgz"
+          try sshpass -e scp $O deploy/remote.sh "$SSH_USER@$SSH_HOST:$N.sh"
+          try sshpass -e ssh $O "$SSH_USER@$SSH_HOST" "bash $N.sh \"\$HOME/$N.tgz\" $(printf %q "$DEPLOY_PATH") \"\" specservis22; r=\$?; rm -f $N.sh $N.tgz; exit \$r"
+      - name: Проверить сайт
+        if: steps.gate.outputs.ready
+        run: |
+          curl -sL -m 30 https://specservis22.ru/ | grep -q 'data-bore' && echo "Сайт открывается" || echo "::warning::Файлы на хостинге, но новая главная на https://specservis22.ru не видна. Проверьте домен, SSL и версию PHP."

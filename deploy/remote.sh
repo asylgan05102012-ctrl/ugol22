@@ -1,7 +1,7 @@
 #!/bin/bash
 # Выполняется на хостинге. Распаковывает сайт в папку домена, данные админки не трогает.
 set -eu
-ARCHIVE="$1"; WANT="${2:-}"; ROOT="${3:-$HOME}"; DOMAIN=ugolsnab22
+ARCHIVE="$1"; WANT="${2:-}"; ROOT="${3:-$HOME}"; DOMAIN="${4:-ugolsnab22}"
 fail() { echo "::error::$1"; rm -f "$ARCHIVE"; exit 1; }
 if [ -n "$WANT" ]; then
   case "$WANT" in *..*) fail "В DEPLOY_PATH не должно быть «..»";; /*) SITE="${WANT%/}";; *) SITE="$ROOT/${WANT%/}";; esac

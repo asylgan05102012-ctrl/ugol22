@@ -3,3 +3,7 @@
 !/public_html/uploads/.htaccess
 .DS_Store
 !/public_html/uploads/base/
+/specservis22/data/
+/specservis22/public_html/uploads/*
+!/specservis22/public_html/uploads/.htaccess
+!/specservis22/public_html/uploads/base/

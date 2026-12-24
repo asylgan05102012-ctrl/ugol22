@@ -1,7 +1,8 @@
-name: Выложить на Timeweb
+name: Выложить Угольснаб22
 on:
   push:
     branches: [main]
+    paths: ['app/**', 'public_html/**', 'deploy/**', '.github/workflows/deploy.yml']
   workflow_dispatch:
 permissions:
   contents: read
