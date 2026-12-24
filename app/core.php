@@ -48,7 +48,7 @@ function update($name, callable $fn) {
 function s($key) { $x = load('settings'); return isset($x[$key]) ? $x[$key] : ''; }
 function e($v) { return htmlspecialchars((string)$v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
 /** Неразрывный пробел после коротких слов, экранирование */
-function t($v) { return preg_replace('/(?<=^|[\s(«\x{00A0}])(в|во|с|со|и|а|на|к|из|о|об|у|от|до|по|за|не|или|для|это|—)\s+/ui', "$1\u{00A0}", preg_replace('/ — /u', "\u{00A0}— ", e($v))); }
+function t($v) { return str_replace('иг-б', "иг-\u{2060}б", preg_replace('/(?<=^|[\s(«\x{00A0}])(в|во|с|со|и|а|на|к|из|о|об|у|от|до|по|за|не|или|для|это|—)\s+/ui', "$1\u{00A0}", preg_replace('/ — /u', "\u{00A0}— ", e($v)))); }
 function base() { return rtrim(s('base_url'), '/'); }
 function asset($p) { $f = PUB . "/assets/$p"; return "/assets/$p?v=" . (is_file($f) ? filemtime($f) : 1); }
 function tel($n) { $d = preg_replace('/\D/', '', $n); if (strlen($d) === 11 && $d[0] === '8') $d = '7' . substr($d, 1); return '+' . $d; }

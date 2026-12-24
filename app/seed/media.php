@@ -2,7 +2,8 @@
 // Фото и видео клиента. Новые добавляются в админке.
 $r = [];
 foreach ([
-  ['photo', 'base/samosval-dpk-kuzbass.webp', 1500, 1497, 'p3', 'Кузбасский ДПК в кузове перед доставкой', 1, ''],
+  ['video', 'base/ogon.mp4', 720, 880, '', 'Горит наш уголь', 1, 'base/ogon-kadr.webp'],
+  ['photo', 'base/samosval-dpk-kuzbass.webp', 1500, 1497, 'p3', 'Кузбасский ДПК в кузове перед доставкой', 0, ''],
   ['photo', 'base/avtopark.webp', 1500, 1446, '', 'Свой автопарк', 0, ''],
   ['photo', 'base/samosval-scania-s-uglem.webp', 1125, 1500, '', 'Самосвал, загруженный углём', 0, ''],
   ['video', 'base/droblenie.mp4', 540, 960, '', 'Дробление: погрузчик засыпает уголь в дробилку', 0, 'base/droblenie-kadr.webp'],

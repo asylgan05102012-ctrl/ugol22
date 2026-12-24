@@ -92,12 +92,17 @@ function layout($o, $html) {
         $crumbHtml .= '</nav>'; $ld[] = ['@type' => 'BreadcrumbList', 'itemListElement' => $items];
     }
     if (!$noindex) array_unshift($ld, ld_org(), ['@type' => 'WebSite', '@id' => base() . '/#site', 'url' => base() . '/', 'name' => s('name'), 'inLanguage' => 'ru', 'publisher' => ['@id' => base() . '/#org']]);
+    // тёмная шапка страницы: путь, заголовок и вводный текст
+    $crumbHtml = str_replace('crumbs wrap', 'crumbs', $crumbHtml);
+    if (strpos($html, '{{crumbs}}') !== false) $html = str_replace('{{crumbs}}', $crumbHtml, $html);
+    else $html = preg_replace_callback('~^<div class="wrap page">(<h1>.*?</h1>(?:<p class="lead">.*?</p>)?)~s', function ($m) use ($crumbHtml) { return '<section class="ph"><canvas class="sparks" data-n="26" aria-hidden="true"></canvas><div class="wrap">' . $crumbHtml . $m[1] . '</div></section><div class="wrap page">'; }, $html);
     $ph = s('phones')[0]['number']; $cur = strtok($_SERVER['REQUEST_URI'] ?? '/', '?');
     header('Content-Type: text/html; charset=utf-8');
     if ($noindex) header('X-Robots-Tag: noindex, nofollow');
 ?><!DOCTYPE html>
 <html lang="ru">
 <head>
+<script>document.documentElement.className="js"</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e($o['title']) ?></title>
@@ -120,7 +125,7 @@ function layout($o, $html) {
 <?php if (s('yandex_verification')): ?><meta name="yandex-verification" content="<?= e(s('yandex_verification')) ?>">
 <?php endif; if (s('google_verification')): ?><meta name="google-site-verification" content="<?= e(s('google_verification')) ?>">
 <?php endif; ?>
-<meta name="theme-color" content="#17191b">
+<meta name="theme-color" content="#0e0f10">
 <link rel="icon" href="/assets/img/icon-48.png" sizes="48x48">
 <link rel="icon" href="/assets/img/icon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="/assets/img/icon-192.png">
@@ -133,12 +138,11 @@ function layout($o, $html) {
 <body>
 <a class="skip" href="#main">К содержанию</a>
 <header class="top"><div class="wrap top-in">
-  <a class="logo" href="/" aria-label="<?= e(s('name')) ?>, на главную"><img src="<?= asset('img/logo-znak.webp') ?>" width="230" height="197" alt=""><img class="word" src="<?= asset('img/logo-slovo.webp') ?>" width="520" height="51" alt="<?= e(s('name')) ?>"></a>
+  <a class="logo" href="/" aria-label="<?= e(s('name')) ?>, на главную"><img src="<?= asset('img/logo-znak-w.webp') ?>" width="230" height="197" alt=""><img class="word" src="<?= asset('img/logo-slovo-w.webp') ?>" width="520" height="51" alt="<?= e(s('name')) ?>"></a>
   <button class="burger" aria-expanded="false" aria-controls="nav">Меню</button>
   <nav id="nav" class="nav" aria-label="Разделы"><?php foreach (nav() as $u => $t) if ($u !== '/foto-i-video/' || media()) echo '<a href="' . $u . '"' . (strpos($cur, $u) === 0 ? ' aria-current="' . ($cur === $u ? 'page' : 'true') . '"' : '') . '>' . $t . '</a>'; ?></nav>
   <a class="top-tel" href="tel:<?= tel($ph) ?>"><b><?= e($ph) ?></b><small><?= e(s('hours')) ?></small></a>
 </div></header>
-<?= $crumbHtml ?>
 <main id="main"><?= $html ?></main>
 <footer class="foot"><div class="wrap foot-in">
   <div><img class="foot-logo" src="<?= asset('img/logo-svetlyj.webp') ?>" width="420" height="418" alt="<?= e(s('name')) ?>, угольная компания" loading="lazy"><p>Угольное направление компании <a href="<?= e(s('parent_url')) ?>" target="_blank" rel="noopener"><?= e(s('parent_name')) ?></a></p>
@@ -176,17 +180,23 @@ function form_html($product = '', $title = 'Рассчитать стоимос�
   <p class="form-msg wide" role="status"></p>
 </form><?php return ob_get_clean();
 }
-function rows_html($items, $h = 'h3') {
-    $any = false; foreach ($items as $p) if (product_pic($p)) $any = true;
-    ob_start(); echo '<div class="rows' . ($any ? '' : ' rows-text') . '">';
-    foreach ($items as $p) { $u = '/ugol/' . $p['slug'] . '/'; $pic = product_pic($p); ?>
-<article class="row">
-  <?php if ($any): ?><a class="row-pic" href="<?= e($u) ?>" tabindex="-1" aria-hidden="true"><?= $pic ? '<img src="/uploads/' . e(thumb($pic)) . '" alt="" loading="lazy">' : '' ?></a><?php endif; ?>
-  <div class="row-text"><<?= $h ?>><a href="<?= e($u) ?>"><?= e($p['name']) ?></a></<?= $h ?>><p><?= t($p['short']) ?></p></div>
-  <dl class="row-spec"><?php foreach (spec($p, true) as $k => $v) echo '<div><dt>' . e($k) . '</dt><dd>' . e($v) . '</dd></div>'; ?></dl>
-  <div class="row-buy"><p><?= price_html($p) ?></p><?= $p['stock'] ? '<p class="stock">' . e($p['stock']) . '</p>' : '' ?><a class="btn btn-line" href="<?= e($u) ?>#zayavka">Заказать</a></div>
-</article><?php }
-    echo '</div>'; return ob_get_clean();
+function heat_html($p) {
+    $k = kcal_avg($p); if (!$k) return '';
+    $w = max(8, min(100, round(($k - 3500) / 27)));
+    return '<div class="heat"><p><b>' . e($p['kcal']) . '</b> ккал/кг</p><i><span style="--w:' . $w . '%"></span></i></div>';
+}
+function cards_html($items, $h = 'h3', $row = false) {
+    $o = '<div class="cards' . ($row ? ' cards-row' : '') . '">';
+    foreach ($items as $p) {
+        $u = '/ugol/' . $p['slug'] . '/'; $pic = product_pic($p); $tags = [];
+        if (fraction($p)) $tags[] = fraction($p);
+        if ($p['ash'] !== '') $tags[] = 'зола ' . $p['ash'] . ' %';
+        if ($p['stock']) $tags[] = $p['stock'];
+        $o .= '<article class="card">' . ($pic ? '<img src="/uploads/' . e(thumb($pic)) . '" alt="' . e($p['name']) . '" loading="lazy">' : '') . '<div class="card-in"><' . $h . '><a href="' . e($u) . '">' . t($p['name']) . "</a></$h>"
+            . '<p class="card-short">' . t($p['short']) . '</p>' . heat_html($p) . ($tags ? '<ul class="tags"><li>' . implode('</li><li>', array_map('e', $tags)) . '</li></ul>' : '')
+            . '<p class="card-buy">' . ((float)$p['price'] > 0 ? price_html($p) : 'Узнать цену на сегодня') . '</p></div></article>';
+    }
+    return $o . '</div>';
 }
 function spec($p, $short = false) {
     $r = [];
@@ -222,26 +232,36 @@ function contacts_html() {
 <p class="c-tel"><span>Почта</span><a href="mailto:<?= e(s('email')) ?>"><?= e(s('email')) ?></a></p>
 <p class="msgs"><?php foreach (['telegram' => 'Telegram', 'whatsapp' => 'WhatsApp', 'max' => 'MAX'] as $k => $t) if (s($k)) echo '<a href="' . e(s($k)) . '" target="_blank" rel="noopener nofollow">' . $t . '</a>'; ?></p>
 <?php foreach ($a as $x) echo '<p class="c-adr"><b>' . e($x['label']) . '</b><br>Рубцовск, ' . e($x['street']) . '<br>' . e(s('hours')) . '<br><a href="https://yandex.ru/maps/?' . ($x['lat'] ? 'rtext=~' . e($x['lat'] . ',' . $x['lon']) . '&amp;rtt=auto' : 'text=' . rawurlencode('Рубцовск, ' . $x['street'])) . '" target="_blank" rel="noopener">Построить маршрут</a></p>'; ?>
-</div><?php if ($a[0]['lat']): ?><div class="map" data-map="https://yandex.ru/map-widget/v1/?ll=<?= e($a[0]['lon'] . '%2C' . $a[0]['lat']) ?>&amp;z=15&amp;pt=<?= e($a[0]['lon'] . '%2C' . $a[0]['lat']) ?>%2Cpm2rdm"><svg viewBox="0 0 600 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M-20 330 210 210 380 150 640 40" class="rd rd1"/><path d="M120-10 210 210 260 420M380 150 450 420M420-10 380 150" class="rd"/><circle cx="300" cy="178" r="11"/></svg><button class="btn">Показать карту</button></div><?php endif; ?></div>
+</div><?php $pts = array_values(array_filter($a, function ($x) { return $x['lat'] && $x['lon']; })); if ($pts):
+    $pt = implode('~', array_map(function ($x, $i) { return $x['lon'] . ',' . $x['lat'] . ',pm2rdm' . ($i + 1); }, $pts, array_keys($pts)));
+    $src = function ($lon, $lat, $z) use ($pt) { return 'https://yandex.ru/map-widget/v1/?ll=' . rawurlencode("$lon,$lat") . "&z=$z&pt=" . rawurlencode($pt); };
+    $all = $src(array_sum(array_column($pts, 'lon')) / count($pts), array_sum(array_column($pts, 'lat')) / count($pts), count($pts) > 1 ? 16 : 17); ?>
+<div class="map-box"><div class="map-tabs" role="group" aria-label="Точки на карте"><?php if (count($pts) > 1): ?><button aria-pressed="true" data-src="<?= e($all) ?>">Оба адреса</button><?php endif; foreach ($pts as $i => $x) echo '<button aria-pressed="false" data-src="' . e($src($x['lon'], $x['lat'], 17)) . '"><b>' . ($i + 1) . '</b> ' . e($x['label'] . ', ' . preg_replace('/^.*,\s*/u', '', $x['street'])) . '</button>'; ?></div>
+<div class="map" data-map="<?= e($all) ?>"><noscript><a href="https://yandex.ru/maps/?pt=<?= e($pt) ?>&amp;z=16">Открыть карту</a></noscript></div></div><?php endif; ?></div>
 <?php return ob_get_clean();
 }
 function steps_html() { return '<ol class="steps"><li><h3>Звоните или оставляете заявку</h3><p>Скажите, чем топите, сколько угля нужно и куда везти.</p></li><li><h3>Называем сумму</h3><p>Проверяем наличие, подбираем фракцию и считаем уголь вместе с доставкой.</p></li><li><h3>Привозим или отпускаем со склада</h3><p>Договариваемся о дне. На склад можно приехать самому, адрес: Веселоярский тракт, 13А.</p></li></ol>'; }
 
 // ---------- страницы ----------
 function page_home($p) {
-    $faq = array_slice(published('faq'), 0, 5); $ph = s('phones')[0]['number']; $hero = hero_media(); $vid = array_slice(media(null, 'video'), 0, 4); $gal = array_slice(array_values(array_filter(media('', 'photo'), function ($m) { return empty($m['hero']); })), 0, 6);
+    $faq = array_slice(published('faq'), 0, 5); $ph = s('phones')[0]['number']; $hero = hero_media(); $vid = array_slice(array_values(array_filter(media(null, 'video'), function ($m) { return empty($m['hero']); })), 0, 4); $gal = array_slice(array_values(array_filter(media('', 'photo'), function ($m) { return empty($m['hero']); })), 0, 9);
     ob_start(); ?>
-<section class="hero<?= $hero ? ' hero-pic' : '' ?>"><div class="wrap hero-in"><h1><?= t($p['h1']) ?></h1><p class="lead"><?= t($p['lead']) ?></p>
-<p class="cta"><a class="btn" href="#zayavka">Рассчитать с доставкой</a><a class="btn btn-line" href="tel:<?= tel($ph) ?>"><?= e($ph) ?></a></p></div>
-<?php if ($hero && $hero['type'] === 'video'): ?><video class="hero-bg" src="/uploads/<?= e($hero['file']) ?>"<?= !empty($hero['poster']) ? ' poster="/uploads/' . e($hero['poster']) . '"' : '' ?> autoplay muted loop playsinline aria-hidden="true"></video><?php elseif ($hero): ?><img class="hero-bg" src="/uploads/<?= e($hero['file']) ?>"<?= srcset($hero['file'], $hero['w']) ?> sizes="(max-width:800px) 100vw, 55vw" alt="<?= e($hero['caption'] ?: 'Уголь в Рубцовске') ?>" fetchpriority="high"><?php endif; ?></section>
-<section class="wrap sec"><div class="sec-head"><h2>Какой уголь выбрать</h2><p>Смотрите на размер куска: он должен проходить в топочную дверцу. Чем выше теплота и ниже зольность, тем меньше угля и золы.</p></div><?= rows_html(array_slice(published('products'), 0, 6)) ?><p class="all"><a class="btn btn-line" href="/ugol/">Весь уголь: ещё <?= max(0, count(published('products')) - 6) ?></a></p></section>
-<?php if ($vid): ?><section class="dark"><div class="wrap sec"><div class="sec-head"><h2>Дробим, просеиваем, фасуем и проверяем в огне</h2><p>Видео с нашей базы. Нажмите, чтобы посмотреть.</p></div><div class="gal gal-v"><?php foreach ($vid as $m) echo media_html($m); ?></div></div></section><?php endif; ?>
-<?php if ($gal): ?><section class="wrap sec"><div class="sec-head"><h2>Наша техника и склад</h2><p><a href="/foto-i-video/">Все фото и видео</a></p></div><div class="gal"><?php foreach ($gal as $m) echo media_html($m); ?></div></section><?php endif; ?>
-<section class="band"><div class="wrap sec"><div class="sec-head"><h2>Сколько угля нужно на зиму</h2><p>Ориентир для дома в Рубцовске. Точный расход зависит от печи и утепления.</p></div><?= calc_html() ?></div></section>
+<section class="hero<?= $hero ? ' hero-' . $hero['type'] : '' ?>">
+<?php if ($hero && $hero['type'] === 'video'): ?><video class="hero-bg" src="/uploads/<?= e($hero['file']) ?>"<?= !empty($hero['poster']) ? ' poster="/uploads/' . e($hero['poster']) . '"' : '' ?> autoplay muted loop playsinline aria-hidden="true"></video><?php elseif ($hero): ?><img class="hero-bg" src="/uploads/<?= e($hero['file']) ?>" alt="" fetchpriority="high"><?php endif; ?>
+<canvas class="sparks" data-n="90" aria-hidden="true"></canvas>
+<div class="wrap hero-in"><h1><?= t($p['h1']) ?></h1><p class="lead"><?= t($p['lead']) ?></p>
+<p class="cta"><a class="btn" href="#zayavka">Рассчитать с доставкой</a><a class="btn btn-line" href="tel:<?= tel($ph) ?>"><?= e($ph) ?></a></p>
+<?php $ks = $as = []; foreach (published('products') as $x) { if (preg_match_all('/\d{4}/', $x['kcal'], $q)) $ks[] = max($q[0]); if (preg_match('/^\d+/', $x['ash'], $q)) $as[] = $q[0]; } ?>
+<dl class="facts"><?php if ($ks): ?><div><dt>ккал/кг, самый жаркий уголь</dt><dd>до <span data-count="<?= max($ks) ?>"><?= max($ks) ?></span></dd></div><?php endif; if ($as): ?><div><dt>золы у балахтинского</dt><dd>от <span data-count="<?= min($as) ?>"><?= min($as) ?></span> %</dd></div><?php endif; ?><div><dt>марок и видов фасовки</dt><dd><span data-count="<?= count(published('products')) ?>"><?= count(published('products')) ?></span></dd></div></dl></div></section>
+<section class="night"><div class="wrap sec"><div class="sec-head"><h2>Выберите свой уголь</h2><p>Чем длиннее огненная полоса, тем жарче горит. Размер куска сверьте с топкой или паспортом котла.</p></div><?= cards_html(array_slice(published('products'), 0, 8), 'h3', true) ?><p class="all"><a class="btn btn-line" href="/ugol/">Весь уголь: ещё <?= max(0, count(published('products')) - 8) ?></a></p></div></section>
+<?php if ($vid): ?><section class="wrap sec"><div class="sec-head"><h2>Дробим, просеиваем, фасуем и проверяем в огне</h2><p>Всё снято на нашей базе. Нажмите на видео, чтобы остановить.</p></div><div class="reel"><?php foreach ($vid as $m) echo '<figure><video data-auto muted loop playsinline preload="none" poster="/uploads/' . e($m['poster'] ?? '') . '" src="/uploads/' . e($m['file']) . '" aria-label="' . e($m['caption']) . '"></video><figcaption>' . t($m['caption']) . '</figcaption></figure>'; ?></div></section><?php endif; ?>
+<?php if ($gal): ?><section class="fleet"><div class="wrap"><h2>Привозим своими машинами</h2><p>Небольшой самосвал заедет во двор, большегруз закроет сезон котельной. <a href="/foto-i-video/">Все фото и видео</a></p></div>
+<div class="belt" tabindex="0" aria-label="Фото техники и склада"><div class="belt-in"><?php foreach ([0, 1] as $r) foreach ($gal as $m) echo '<figure' . ($r ? ' aria-hidden="true"' : '') . '><img src="/uploads/' . e(thumb($m['file'])) . '" alt="' . ($r ? '' : e($m['caption'])) . '" loading="lazy"><figcaption>' . t($m['caption']) . '</figcaption></figure>'; ?></div></div></section><?php endif; ?>
+<section class="night glow"><div class="wrap sec"><div class="sec-head"><h2>Сколько угля нужно на зиму</h2><p>Ориентир для дома в Рубцовске. Точный расход зависит от печи и утепления.</p></div><?= calc_html() ?></div></section>
 <section class="wrap sec"><h2>Как заказать</h2><?= steps_html() ?></section>
 <section class="wrap sec split"><div class="prose"><?= md($p['body']) ?></div><?= form_html() ?></section>
 <section class="wrap sec split"><div><h2>Частые вопросы</h2><p><a href="/voprosy/">Все вопросы и ответы</a></p></div><?= faq_html($faq) ?></section>
-<section class="wrap sec"><h2>Где нас найти</h2><?= contacts_html() ?></section><?php
+<section class="night"><div class="wrap sec"><h2>Приезжайте или пишите</h2><?= contacts_html() ?></div></section><?php
     layout(meta($p, '/'), ob_get_clean());
 }
 function page_catalog($p) {
@@ -250,7 +270,7 @@ function page_catalog($p) {
     $path = "/{$p['slug']}/";
     $tabs = ''; foreach (['/ugol/' => 'Весь уголь', '/ugol/rossypyu/' => 'Россыпью', '/ugol/v-meshkah/' => 'Мешки и биг-бэги', '/ugol/dlya-avtomaticheskih-kotlov/' => 'Для автоматических котлов'] as $u => $t) $tabs .= '<a href="' . $u . '"' . ($u === $path ? ' aria-current="page"' : '') . '>' . $t . '</a>';
     $html = '<div class="wrap page"><h1>' . t($p['h1']) . '</h1><p class="lead">' . t($p['lead']) . '</p><nav class="tabs" aria-label="Вид отпуска">' . $tabs . '</nav>'
-        . ($items ? rows_html($items, 'h2') : '<p>Сейчас здесь пусто. Позвоните, подскажем, что есть на складе.</p>') . '<div class="split sec"><div class="prose">' . md($p['body']) . '</div>' . form_html() . '</div></div>';
+        . ($items ? cards_html($items, 'h2') : '<p>Сейчас здесь пусто. Позвоните, подскажем, что есть на складе.</p>') . '<div class="split sec"><div class="prose">' . md($p['body']) . '</div>' . form_html() . '</div></div>';
     $list = ['@type' => 'ItemList', 'name' => $p['h1'], 'itemListElement' => array_map(function ($x, $i) { return ['@type' => 'ListItem', 'position' => $i + 1, 'url' => base() . "/ugol/{$x['slug']}/", 'name' => $x['name']]; }, $items, array_keys($items))];
     $cr = ['/ugol/' => 'Уголь и цены']; if ($pack || $auto) $cr[$path] = $p['title'];
     layout(meta($p, $path) + ['crumbs' => $cr, 'ld' => [$list]], $html);
@@ -259,13 +279,12 @@ function page_product($p) {
     $path = "/ugol/{$p['slug']}/"; $pf = product_pic($p); $img = $pf ? '/uploads/' . $pf : '';
     $dl = ''; foreach (spec($p) as $k => $v) $dl .= '<div><dt>' . e($k) . '</dt><dd>' . e($v) . '</dd></div>';
     $ph = s('phones')[0]['number'];
-    $other = array_slice(array_values(array_filter(published('products'), function ($x) use ($p) { return $x['id'] !== $p['id']; })), 0, 3);
-    $pic = $img ? '<figure class="m prod-pic"><a href="' . e($img) . '" data-zoom><img src="' . e($img) . '" alt="' . e($p['name']) . '" fetchpriority="high"></a></figure>' : '';
-    $more = ''; foreach (media($p['id']) as $m) if ($m['file'] !== $pf) $more .= media_html($m);
-    if ($more) $pic .= '<div class="gal gal-s">' . $more . '</div>';
-    $html = '<div class="wrap page"><div class="prod"><div><h1>' . t($p['name']) . '</h1><p class="lead">' . t($p['short']) . '</p>' . $pic . '</div><aside class="buy"><p>' . price_html($p) . '</p><dl>' . $dl . '</dl><a class="btn" href="#zayavka">Заказать</a><a class="btn btn-line" href="tel:' . tel($ph) . '">' . e($ph) . '</a></aside></div>'
-        . '<div class="split sec"><div class="prose">' . md($p['body']) . '</div>' . form_html($p['name'], 'Заказать этот уголь') . '</div>'
-        . ($other ? '<section class="sec"><h2>Сравните с другим углём</h2>' . rows_html($other) . '</section>' : '') . '</div>';
+    $other = array_slice(array_values(array_filter(published('products'), function ($x) use ($p) { return $x['id'] !== $p['id']; })), 0, 4);
+    $more = ''; foreach (media($p['id']) as $m) if ($m['file'] !== $pf && empty($m['hero'])) $more .= media_html($m);
+    $html = '<section class="ph ph-prod"><canvas class="sparks" data-n="26" aria-hidden="true"></canvas><div class="wrap">{{crumbs}}<div class="prod">' . ($img ? '<a class="prod-pic" href="' . e($img) . '" data-zoom><img src="' . e($img) . '" alt="' . e($p['name']) . '" fetchpriority="high"></a>' : '')
+        . '<div class="prod-in"><h1>' . t($p['name']) . '</h1><p class="lead">' . t($p['short']) . '</p>' . (kcal_avg($p) ? heat_html($p) : '') . '<dl class="spec">' . $dl . '</dl><p class="prod-price">' . price_html($p) . '</p><p class="cta"><a class="btn" href="#zayavka">Заказать</a><a class="btn btn-line" href="tel:' . tel($ph) . '">' . e($ph) . '</a></p></div></div></div></section>'
+        . '<div class="wrap page">' . ($more ? '<div class="gal gal-p">' . $more . '</div>' : '') . '<div class="split sec"><div class="prose">' . md($p['body']) . '</div>' . form_html($p['name'], 'Заказать этот уголь') . '</div></div>'
+        . ($other ? '<section class="night"><div class="wrap sec"><h2>Сравните с другим углём</h2>' . cards_html($other, 'h3', true) . '</div></section>' : '');
     $ld = [];
     if ((float)$p['price'] > 0) { // без цены разметка Product считается ошибкой
         $props = []; foreach (spec($p) as $k => $v) $props[] = ['@type' => 'PropertyValue', 'name' => $k, 'value' => $v];
@@ -280,7 +299,7 @@ function page_product($p) {
 }
 function page_media($p) {
     $all = media(); $h = ''; $ld = [];
-    foreach ($all as $m) if ($m['type'] === 'video' && !empty($m['poster']) && $m['caption']) $ld[] = ['@type' => 'VideoObject', 'name' => $m['caption'], 'description' => $m['caption'] . '. Видео с базы ' . s('name') . ' в Рубцовске.', 'thumbnailUrl' => base() . '/uploads/' . $m['poster'], 'contentUrl' => base() . '/uploads/' . $m['file'], 'uploadDate' => $m['date'] . 'T12:00:00+07:00']; $n = 0; $v = ''; foreach ($all as $m) if ($m['type'] === 'video') $v .= media_html($m); else $h .= media_html($m, $n++ < 3);
+    foreach ($all as $m) if ($m['type'] === 'video' && !empty($m['poster']) && $m['caption']) $ld[] = ['@type' => 'VideoObject', 'name' => $m['caption'], 'description' => $m['caption'] . '. Видео с базы ' . s('name') . ' в Рубцовске.', 'thumbnailUrl' => base() . '/uploads/' . $m['poster'], 'contentUrl' => base() . '/uploads/' . $m['file'], 'uploadDate' => $m['date'] . 'T12:00:00+07:00']; $n = 0; $v = ''; foreach ($all as $m) if (!empty($m['hero']) && $m['type'] === 'video') continue; elseif ($m['type'] === 'video') $v .= media_html($m); else $h .= media_html($m, $n++ < 3);
     layout(meta($p, '/foto-i-video/') + ['noindex' => $all ? 0 : 1, 'ld' => $ld, 'crumbs' => ['/foto-i-video/' => $p['title']]], '<div class="wrap page"><h1>' . t($p['h1']) . '</h1><p class="lead">' . t($p['lead']) . '</p>' . ($all ? ($v ? '<h2 class="gh">Видео</h2><div class="gal gal-v">' . $v . '</div>' : '') . ($h ? '<h2 class="gh">Фото</h2><div class="gal">' . $h . '</div>' : '') : '<p>Фото ещё не добавлены. Позвоните, пришлём в мессенджер.</p>') . '<div class="split sec"><div class="prose">' . md($p['body']) . '</div>' . form_html() . '</div></div>');
 }
 function page_calc($p) {
@@ -300,7 +319,7 @@ function page_article($a) {
     $ld = ['@type' => 'Article', 'headline' => $a['title'], 'description' => $a['seo_desc'], 'datePublished' => $a['date'], 'dateModified' => $a['updated'], 'image' => base() . ($img ?: og_image()), 'author' => ['@id' => base() . '/#org'], 'publisher' => ['@id' => base() . '/#org'], 'mainEntityOfPage' => base() . $path];
     $a['seo_title'] = $a['seo_title'] ?: $a['title'] . ' | ' . s('name');
     layout(meta($a, $path) + ['type' => 'article', 'crumbs' => ['/stati/' => 'Статьи', $path => $a['title']], 'ld' => [$ld]] + ($img ? ['image' => $img] : []),
-        '<div class="wrap page"><article class="prose art"><h1>' . t($a['title']) . '</h1><p class="lead">' . t($a['lead']) . '</p>' . ($img ? '<img class="photo" src="' . e($img) . '" alt="' . e($a['title']) . '">' : '') . md($a['body']) . '<p class="date">Обновлено ' . ru_date($a['updated']) . '</p></article><div class="split sec"><div><h2>Ещё по теме</h2><ul class="more">' . $more . '</ul></div>' . form_html() . '</div></div>');
+        '<div class="wrap page"><h1>' . t($a['title']) . '</h1><p class="lead">' . t($a['lead']) . '</p><article class="prose art">' . ($img ? '<img class="photo" src="' . e($img) . '" alt="' . e($a['title']) . '">' : '') . md($a['body']) . '<p class="date">Обновлено ' . ru_date($a['updated']) . '</p></article><div class="split sec"><div><h2>Ещё по теме</h2><ul class="more">' . $more . '</ul></div>' . form_html() . '</div></div>');
 }
 function page_contacts($p) {
     layout(meta($p, '/kontakty/') + ['crumbs' => ['/kontakty/' => 'Контакты']], '<div class="wrap page"><h1>' . t($p['h1']) . '</h1><p class="lead">' . t($p['lead']) . '</p>' . contacts_html() . '<div class="split sec"><div class="prose">' . md($p['body']) . (s('legal_name') ? '<h2>Реквизиты</h2><p>' . e(s('legal_name')) . (s('inn') ? '<br>ИНН ' . e(s('inn')) : '') . (s('ogrn') ? '<br>ОГРН ' . e(s('ogrn')) : '') . (s('legal_address') ? '<br>' . e(s('legal_address')) : '') . '</p>' : '<h2>Можно не звонить</h2><p>Оставьте телефон и пару слов о том, что нужно. Перезвоним в рабочее время.</p>') . '</div>' . form_html() . '</div></div>');
