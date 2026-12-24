@@ -1,0 +1,45 @@
+name: Выложить на Timeweb
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSHPASS: ${{ secrets.SSH_PASSWORD }}
+      DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+    steps:
+      - name: Проверить доступы
+        id: gate
+        run: |
+          if [ -z "$SSH_HOST" ] || [ -z "$SSH_USER" ] || [ -z "$SSHPASS" ]; then
+            echo "::warning::Добавьте секреты SSH_HOST, SSH_USER и SSH_PASSWORD. Сайт пока не выложен."
+          else echo "ready=1" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.ready
+      - name: Проверить код
+        if: steps.gate.outputs.ready
+        run: find app public_html -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Выложить
+        if: steps.gate.outputs.ready
+        run: |
+          command -v sshpass >/dev/null || (sudo apt-get update -q && sudo apt-get install -yq sshpass)
+          tar -czf site.tgz app public_html
+          O="-o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 -o PreferredAuthentications=password,keyboard-interactive -o PubkeyAuthentication=no"
+          N="ugolsnab22-$GITHUB_RUN_ID"
+          sshpass -e scp $O site.tgz "$SSH_USER@$SSH_HOST:$N.tgz"
+          sshpass -e scp $O deploy/remote.sh "$SSH_USER@$SSH_HOST:$N.sh"
+          sshpass -e ssh $O "$SSH_USER@$SSH_HOST" "bash $N.sh \"\$HOME/$N.tgz\" $(printf %q "$DEPLOY_PATH"); r=\$?; rm -f $N.sh $N.tgz; exit \$r"
+      - name: Проверить сайт
+        if: steps.gate.outputs.ready
+        run: |
+          curl -sL -m 30 https://ugolsnab22.ru/ | grep -q 'Угольснаб22' && echo "Сайт открывается" || echo "::warning::Файлы на хостинге, но https://ugolsnab22.ru пока не открывается. Проверьте домен, SSL и версию PHP."
